@@ -108,7 +108,7 @@ The tool never takes "the newest release". Each DLL is pinned to **one release t
 | --- | --- |
 | ClassicAPI | v1.23.9 |
 | SuperWoW | tag `Release` (2.2) |
-| nampower | v4.6.1 |
+| nampower | v5.0.0 |
 | UnitXP_SP3 | v90 |
 | WeirdUtils | v0.7.1, `weirdutils_noperf.dll` (Codeberg) |
 | DmorphHelper | the copy inside your DmorphOcto (nothing downloaded) |

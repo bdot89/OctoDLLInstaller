@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-DLL-Installer" }
-$VERSION = "2.0.0"
+$VERSION = "2.1.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -60,8 +60,8 @@ $DLLS = @(
      Sha256 = "BD214B32C878649E94CE654835946BD05E0CE7710E8F01BAE10D8AB50A89351D"
      Used = "nearly all: pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoRank, OctoArenaFrames, OctoKicks, KillShot, OctoOmniCC, UpsiAuras, HoryRogue, shootyepgp"
      About = "Unit GUIDs, cast events, focus and mouseover casting." },
-  @{ Name = "nampower"; Repo = "brues-code/nampower"; File = "nampower.dll"; Ours = $true; Tag = "v4.6.1"
-     Sha256 = "304BDB35BC00B18EE092B3BC01195319F717C37D9C6BABE6775E8FE278229D22"
+  @{ Name = "nampower"; Repo = "brues-code/nampower"; File = "nampower.dll"; Ours = $true; Tag = "v5.0.0"
+     Sha256 = "2CB9D86D312554C7EE2F790CC6FE6C4368081E4B5543624E2594730D0F53A3F6"
      Used = "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoRank, OctoArenaFrames, UpsiAuras, HoryRogue"
      About = "Faster spell casting (less delay between casts) and spell events for add-ons." },
   @{ Name = "UnitXP_SP3"; Repo = "brues-code/UnitXP_SP3"; File = "UnitXP_SP3.dll"; Ours = $true; Tag = "v90"
@@ -876,7 +876,9 @@ function Install-GitAddon([string]$game, $rec, $latest, $all, $say) {
     # folders that are not ours to replace
     foreach ($f in $found) {
       $dst = Join-Path $addons $f.Name
-      if (Test-Path (Join-Path $dst ".git")) {
+      # (2.1.0) $script:takeOver = the player said yes to taking it over from OctoLauncher: the launcher's copy is
+      # moved to the backups like any old folder
+      if ((Test-Path (Join-Path $dst ".git")) -and -not $script:takeOver) {
         throw ("{0}: Interface\AddOns\{1} is kept up to date by OctoLauncher (it has a .git folder) - update it there, or remove it in OctoLauncher first." -f $label, $f.Name)
       }
       $other = @($all | Where-Object { $_ -ne $rec -and @($_.Folders) -contains $f.Name })
@@ -967,6 +969,19 @@ function Remove-GitAddon([string]$game, $rec, [bool]$delete, $say) {
 
 # (2.0.0) "alert them when one is ready": a Startup shortcut runs this with -Notify when Windows starts; it looks
 # once and shows a pop-up from the taskbar only when an update is ready
+# (2.1.0, user: "make sure we can remove addons from the list also") ours taken off the list: one key a line
+$HIDDENFILE = "OctoInstaller-hidden.txt"
+function Get-Hidden([string]$game) {
+  $f = Join-Path $game $HIDDENFILE
+  if (-not (Test-Path $f)) { return @() }
+  return @(Get-Content $f | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+}
+function Set-Hidden([string]$game, [string[]]$keys) {
+  $f = Join-Path $game $HIDDENFILE
+  $keys = @($keys | Where-Object { $_ } | Sort-Object -Unique)
+  if ($keys.Count -eq 0) { Remove-Item $f -ErrorAction SilentlyContinue } else { [IO.File]::WriteAllLines($f, [string[]]$keys) }
+}
+function Get-AddonKey($r) { return ("{0}/{1}/{2}" -f $r.Host, $r.Owner, $r.Repo).ToLower() }
 function Get-StartupLink { return (Join-Path ([Environment]::GetFolderPath("Startup")) "Octo Installer update check.lnk") }
 function Set-StartupCheck([bool]$on, [string]$game) {
   $lnk = Get-StartupLink
@@ -1197,7 +1212,15 @@ $urlBox.Font = New-Object Drawing.Font("Segoe UI", 12)
 $pageAdd.Controls.Add($urlBox)
 $addBtn = Button "Install addon" (22 + $W - 180) 50 180 $green
 $addBtn.Height = 32
-$listHead = Label "Your addons" 22 96 300 22 $green $bold
+$listHead = Label "Your addons" 22 96 170 22 $green $bold
+$showOurs = New-Object Windows.Forms.LinkLabel
+$showOurs.Location = New-Object Drawing.Point(196, 98)
+$showOurs.AutoSize = $true
+$showOurs.LinkColor = $accent
+$showOurs.LinkBehavior = "HoverUnderline"
+$showOurs.Visible = $false
+$showOurs.Add_LinkClicked({ $g = $dirBox.Text.Trim(); if (Test-GameDir $g) { Set-Hidden $g @(); Show-Addons } })
+$pageAdd.Controls.Add($showOurs)
 $checkedLbl = Label "" (22 + $W - 520) 96 520 22 $dim
 $checkedLbl.TextAlign = "MiddleRight"
 $addView = New-Object Windows.Forms.ListView
@@ -1450,7 +1473,6 @@ function Test-Missing($r, [string]$g) {
   foreach ($f in @($r.Folders)) { if ($f -and -not (Test-Path (Join-Path $g ("Interface\AddOns\" + $f)))) { return $true } }
   return $false
 }
-function Get-AddonKey($r) { return ("{0}/{1}/{2}" -f $r.Host, $r.Owner, $r.Repo).ToLower() }
 function Show-Addons {
   $g = $dirBox.Text.Trim()
   $script:addons = $(if (Test-GameDir $g) { try { Read-AddonList $g } catch { Say ("Couldn't read " + $ADDONFILE + ": " + $_.Exception.Message) "bad"; New-Object System.Collections.ArrayList } } else { New-Object System.Collections.ArrayList })
@@ -1463,10 +1485,13 @@ function Show-Addons {
   $last = ""
   # ours first (followed or not), then the rest
   $rows = New-Object System.Collections.ArrayList
+  $hidden = if (Test-GameDir $g) { Get-Hidden $g } else { @() }
+  $script:hiddenCount = 0
   foreach ($o in $OURADDONS) {
     $src = ConvertTo-Source $o.Url
     $m = @($script:addons | Where-Object { $_.Host -eq $src.Host -and $_.Owner -ieq $src.Owner -and $_.Repo -ieq $src.Repo })
     if ($m.Count -gt 0) { [void]$rows.Add($m[0]) }
+    elseif ($hidden -contains (Get-AddonKey $src)) { $script:hiddenCount++ }
     else { [void]$rows.Add(@{ Builtin = $true; Name = $o.Name; Folder = $o.Folder; Url = $o.Url; Page = $src.Page; About = $o.About; Host = $src.Host; Owner = $src.Owner; Repo = $src.Repo }) }
   }
   foreach ($r in $script:addons) { if (-not $rows.Contains($r)) { [void]$rows.Add($r) } }
@@ -1480,7 +1505,7 @@ function Show-Addons {
       [void]$it.SubItems.Add($ver)
       [void]$it.SubItems.Add("")
       $st = $it.SubItems.Add("")
-      if (Test-Path (Join-Path $dst ".git")) { $st.Text = "In OctoLauncher (it updates it there)"; $st.ForeColor = $dim }
+      if (Test-Path (Join-Path $dst ".git")) { $st.Text = "In OctoLauncher - tick it to take it over here"; $st.ForeColor = $dim }
       elseif (Test-Path $dst) { $st.Text = "Installed - tick it to update it from here"; $st.ForeColor = $fg }
       else { $st.Text = "Not installed - tick it to install"; $st.ForeColor = $accent }
       $s = $it.SubItems.Add("ours: " + $r.About); $s.ForeColor = $green
@@ -1524,7 +1549,8 @@ function Show-Addons {
   $listHead.Text = $(if ($script:addons.Count -gt 0) { "Your addons ({0})" -f $script:addons.Count } else { "Your addons" })
   $checkedLbl.Text = $(if ($last) { "Last looked for updates: " + (Get-Ago $last) } else { "" })
   $addUpdAll.Text = $(if ($script:ready -gt 0) { "Update all ({0})" -f $script:ready } else { "Update all" })
-  $tabHint.Text = $(if ($script:ready -gt 0) { "" } else { "" })
+  $showOurs.Visible = ($script:hiddenCount -gt 0)
+  $showOurs.Text = "Show ours again ({0})" -f $script:hiddenCount
   Show-TabLooks
 }
 # the ticked rows; none ticked = the clicked (selected) ones
@@ -1556,7 +1582,19 @@ $addBtn.Add_Click({ Add-FromBox })
 $urlBox.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq "Return") { $e.SuppressKeyPress = $true; Add-FromBox } })
 # update these addons (entries from the list on disk, matched by where they come from)
 function Update-These($picked) {
-  Invoke-AddonJob {
+  # (2.1.0, user: "this does not require the launcher correct") ones OctoLauncher put in can be taken over
+  $g0 = $dirBox.Text.Trim()
+  $git = @($picked | Where-Object { $_.Builtin -and (Test-Path (Join-Path $g0 ("Interface\AddOns\" + $_.Folder + "\.git"))) })
+  $script:takeOver = $false
+  if ($git.Count -gt 0) {
+    $names = ($git | ForEach-Object { $_.Name }) -join ", "
+    $a = [Windows.Forms.MessageBox]::Show($form,
+      ("{0}: OctoLauncher put {1} in and updates {1} now.`n`nTake {1} over here? The launcher's copy goes to DLL-backups\AddOns and this installer keeps {1} up to date from now on - no launcher needed.`n`nThen also remove {1} from OctoLauncher's Addons list, or the launcher may put its own copy back." -f $names, $(if ($git.Count -gt 1) { "them" } else { "it" })),
+      "Take over from OctoLauncher", "OKCancel", "Question")
+    if ($a -ne "OK") { return }
+    $script:takeOver = $true
+  }
+  try { Invoke-AddonJob {
     param($g)
     $all = Read-AddonList $g
     $done, $bad = 0, 0
@@ -1578,7 +1616,7 @@ function Update-These($picked) {
     if ($bad -gt 0) { Say ("{0} updated, {1} not (in red above)." -f $done, $bad) "warn" }
     elseif ($done -gt 0) { Say ("Done! {0} addon{1} installed / updated. In game: /reload (or log in) to load it." -f $done, $(if ($done -ne 1) { "s" } else { "" })) "good" }
     foreach ($i in $addView.Items) { $i.Checked = $false }
-  }
+  } } finally { $script:takeOver = $false }
 }
 $addUpdAll.Add_Click({
   $g = $dirBox.Text.Trim()
@@ -1606,14 +1644,35 @@ function Open-AddonPage { foreach ($p in (Get-Picked)) { try { Start-Process $p.
 $addOpen.Add_Click({ if ((Get-Picked).Count -eq 0) { Say "Click an addon in the list first." "warn" } else { Open-AddonPage } })
 $addView.Add_DoubleClick({ Open-AddonPage })
 function Remove-Picked {
-  $p = @(Get-Picked | Where-Object { -not $_.Builtin })
-  if ($p.Count -eq 0) { Say "Tick (or click) an addon this installer put in first." "warn"; return }
+  # (2.1.0) any row: ours too (they leave the list until "Show ours again")
+  $p = @(Get-Picked)
+  if ($p.Count -eq 0) { Say "Tick (or click) the addons to remove first." "warn"; return }
   $names = ($p | ForEach-Object { $_.Name }) -join ", "
   $r = [Windows.Forms.MessageBox]::Show($form,
-    ("Remove {0}?`n`nYes = remove it from Interface\AddOns (a copy goes to DLL-backups\AddOns, so you can get it back).`nNo = keep its files, just stop checking it for updates." -f $names),
+    ("Remove {0} from the list?`n`nYes = also delete the addon from Interface\AddOns (a copy goes to DLL-backups\AddOns, so you can get it back).`nNo = only take it off this list - its files stay as they are." -f $names),
     "Remove addon", "YesNoCancel", "Question")
   if ($r -eq "Cancel") { return }
-  Invoke-AddonJob { param($g) foreach ($x in $p) { Remove-GitAddon $g $x ($r -eq "Yes") ${function:Say} } }
+  Invoke-AddonJob {
+    param($g)
+    $ourKeys = @($OURADDONS | ForEach-Object { Get-AddonKey (ConvertTo-Source $_.Url) })
+    $hide = @(Get-Hidden $g)
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    foreach ($x in $p) {
+      $k = Get-AddonKey $x
+      if ($ourKeys -contains $k) { $hide += $k }
+      if ($x.Builtin) {
+        if ($r -eq "Yes") {
+          $d = Join-Path $g ("Interface\AddOns\" + $x.Folder)
+          if (Test-Path $d) {
+            Backup-AddonFolder $g $x.Folder $stamp
+            Say ("{0}: removed (a copy is in DLL-backups\AddOns)." -f $x.Folder) "good"
+            if (Test-Path (Join-Path ($g + "\DLL-backups\AddOns\" + $x.Folder + "." + $stamp) ".git")) { Say ("  OctoLauncher put it in: remove it in the launcher's Addons list too, or it comes back.") "warn" }
+          }
+        } else { Say ("{0}: taken off the list." -f $x.Name) "good" }
+      } else { Remove-GitAddon $g $x ($r -eq "Yes") ${function:Say} }
+    }
+    Set-Hidden $g $hide
+  }
 }
 $addRemove.Add_Click({ Remove-Picked })
 $addView.Add_MouseUp({

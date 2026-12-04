@@ -90,8 +90,8 @@ add SuperWoW SuperWoWhook.dll release balakethelock/SuperWoW "" "" "" 1 "nearly 
 pin bd214b32c878649e94ce654835946bd05e0ce7710e8f01bae10d8ab50a89351d
 add nampower nampower.dll release brues-code/nampower "" "" "" 1 \
   "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoRank, OctoArenaFrames, UpsiAuras, HoryRogue" \
-  "Faster spell casting (less delay between casts) and spell events for add-ons." "" "https://github.com/brues-code/nampower" v4.6.1
-pin 304bdb35bc00b18ee092b3bc01195319f717c37d9c6babe6775e8fe278229d22
+  "Faster spell casting (less delay between casts) and spell events for add-ons." "" "https://github.com/brues-code/nampower" v5.0.0
+pin 2cb9d86d312554c7ee2f790cc6fe6c4368081e4b5543624e2594730d0f53a3f6
 add UnitXP_SP3 UnitXP_SP3.dll release brues-code/UnitXP_SP3 "" "" "" 1 "pfUI Octo, WhoDidIt" \
   "Distances, line of sight and better camera / targeting options." "" "https://github.com/brues-code/UnitXP_SP3" v90
 pin 1d1a622fc4fd74864bdd5aa29d8c4ed2dd5cbb0340f978cbf4daca815235d10a
