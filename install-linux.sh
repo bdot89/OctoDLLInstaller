@@ -95,13 +95,13 @@ pin 304bdb35bc00b18ee092b3bc01195319f717c37d9c6babe6775e8fe278229d22
 add UnitXP_SP3 UnitXP_SP3.dll release brues-code/UnitXP_SP3 "" "" "" 1 "pfUI Octo, WhoDidIt" \
   "Distances, line of sight and better camera / targeting options." "" "https://github.com/brues-code/UnitXP_SP3" v90
 pin 1d1a622fc4fd74864bdd5aa29d8c4ed2dd5cbb0340f978cbf4daca815235d10a
-add WeirdUtils weirdutils_noperf.dll release MarcelineVQ/WeirdUtils "https://codeberg.org/api/v1/repos/" "" "" 1 "pfUI Octo, OctoBG" \
+add WeirdUtils weirdutils_noperf.dll release MarcelineVQ/WeirdUtils "https://codeberg.org/api/v1/repos/" "" "" 2 "optional for pfUI Octo, OctoBG" \
   "World markers, minimap icons, a transmog fix, a bigger cursor and more." "" "https://codeberg.org/MarcelineVQ/WeirdUtils" v0.7.1
 pin 29fb2573c899ac378a41ff52cd652ab26494d7911ce5c524ea1f49273f492e76
-add DmorphHelper DmorphHelper.dll helper DmorphOcto "" "" "" 1 "DmorphOcto" \
+# ---- optional extras (DmorphHelper first, then the Vanilla Addon Index's DLL list) ----
+# (unticked unless you tick it, as in pfUI Octo's installer; WeirdUtils above is "2" = listed with ours but unticked)
+add DmorphHelper DmorphHelper.dll helper DmorphOcto "" "" "" 0 "DmorphOcto" \
   "Weapon glows, your own skin / face / hair and more in DmorphOcto. Comes with DmorphOcto." "" "https://github.com/bdot89/DmorphOcto" ""
-# ---- optional extras: the Vanilla Addon Index's DLL list ----
-# (unticked unless you tick it, as in pfUI Octo's installer)
 add AuctionQueryThrottle AuctionQueryThrottle.dll release brues-code/AuctionQueryThrottle "" "" "" 0 "" \
   "Your call (off unless ticked): lifts the game's 5-second wait between auction house searches." "" "https://github.com/brues-code/AuctionQueryThrottle" v1.2.0
 pin 720b7ad72941206249df23cb9d36addafa2634f190081f7b33834b84af184f5e
@@ -287,7 +287,7 @@ fi
 # ------------------------------------------------------------------ the tick list
 PICK=()
 for ((i = 0; i < N; i++)); do
-  PICK[i]=${D_OURS[i]}
+  PICK[i]=$(( D_OURS[i] == 1 ))
   [ "${D_KIND[i]}" = helper ] && [[ "$(have "$i")" == needs* ]] && PICK[i]=0
 done
 if [ -n "$ONLY" ]; then
@@ -305,7 +305,7 @@ show_list() {
   echo
   say good "${C_BOLD}For our addons${C_OFF}${C_GOOD} (pfUI Octo, OctoBG, DmorphOcto and the rest use these - ticked to start with)"
   for ((i = 0; i < N; i++)); do
-    [ $i = 6 ] && { echo; say info "${C_BOLD}Optional extras${C_OFF}${C_INFO} (from the Vanilla Addon Index's DLL list - tick only what you want)"; }
+    [ $i = 5 ] && { echo; say info "${C_BOLD}Optional extras${C_OFF}${C_INFO} (from the Vanilla Addon Index's DLL list - tick only what you want)"; }
     h=$(have "$i"); mark="[ ]"; [ "${PICK[i]}" = 1 ] && mark="[x]"
     printf ' %2d %s %-21s %s%-30s%s %s\n' $((i + 1)) "$mark" "${D_NAME[i]}" "$C_DIM" "$h" "$C_OFF" "${D_ABOUT[i]}"
     [ -n "${D_WARN[i]}" ] && printf '%32s%s(!) %s%s\n' "" "$C_WARN" "${D_WARN[i]}" "$C_OFF"
@@ -323,7 +323,7 @@ if [ "$YES" = 0 ]; then
       "") break ;;
       q|Q) exit 0 ;;
       c|C) CHECK=1; break ;;
-      a|A) for ((i = 0; i < N; i++)); do PICK[i]=${D_OURS[i]}; [ "${D_KIND[i]}" = helper ] && [[ "$(have "$i")" == needs* ]] && PICK[i]=0; done ;;
+      a|A) for ((i = 0; i < N; i++)); do PICK[i]=$(( D_OURS[i] == 1 )); [ "${D_KIND[i]}" = helper ] && [[ "$(have "$i")" == needs* ]] && PICK[i]=0; done ;;
       n|N) for ((i = 0; i < N; i++)); do PICK[i]=0; done ;;
       *) for w in $REPLY; do
            if [[ "$w" =~ ^[0-9]+$ ]] && [ "$w" -ge 1 ] && [ "$w" -le $N ]; then

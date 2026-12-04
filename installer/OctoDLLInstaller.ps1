@@ -1,4 +1,4 @@
-# Octo DLL Installer (9 Nov 2026) - an install / update tool for the client DLLs,
+﻿# Octo DLL Installer (9 Nov 2026) - an install / update tool for the client DLLs,
 # for players without pfUI Octo. User: "a file that opens a UI on your
 # computer. Here you can select in a tick box which DLLs you want. Then press a
 # button to install them the same way ours does. It should be really easy to
@@ -20,12 +20,12 @@
 # its addon (copied into Interface\AddOns, the old one kept in
 # DLL-backups\AddOns) and files it needs beside the DLL. What the index lists
 # but this leaves out, and why, is in README.txt.
-param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]$SnapshotCheck)
+param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]$SnapshotCheck, [switch]$Notify, [string]$Tab = "")
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-DLL-Installer" }
-$VERSION = "1.6.0"
+$VERSION = "2.0.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -68,14 +68,16 @@ $DLLS = @(
      Sha256 = "1D1A622FC4FD74864BDD5AA29D8C4ED2DD5CBB0340F978CBF4DACA815235D10A"
      Used = "pfUI Octo, WhoDidIt"
      About = "Distances, line of sight and better camera / targeting options." },
-  @{ Name = "WeirdUtils"; Repo = "MarcelineVQ/WeirdUtils"; File = "weirdutils_noperf.dll"; Api = "https://codeberg.org/api/v1/repos/"; Site = "codeberg.org/"; Ours = $true; Tag = "v0.7.1"
+  # (2.0.0, user: "weirdutils should be unchecked as standard and said its optional for pfui") Optional = listed
+  # with ours but not ticked to start with
+  @{ Name = "WeirdUtils"; Repo = "MarcelineVQ/WeirdUtils"; File = "weirdutils_noperf.dll"; Api = "https://codeberg.org/api/v1/repos/"; Site = "codeberg.org/"; Ours = $true; Optional = $true; Tag = "v0.7.1"
      Sha256 = "29FB2573C899AC378A41FF52CD652AB26494D7911CE5C524EA1F49273F492E76"
-     Used = "pfUI Octo, OctoBG"
-     About = "World markers, minimap icons, a transmog fix, a bigger cursor and more." },
-  @{ Name = "DmorphHelper"; File = "DmorphHelper.dll"; Helper = "DmorphOcto"; Source = "helper\DmorphHelper.dll"; Script = "tools\install_helper.ps1"; Ours = $true
-     Used = "DmorphOcto"; Page = "https://github.com/bdot89/DmorphOcto"
-     About = "Weapon glows, your own skin / face / hair, sizes and more in DmorphOcto. Comes with DmorphOcto and is put in by its own installer." },
-  # ---- optional extras: the Vanilla Addon Index's DLL list ----
+     Used = "optional for pfUI Octo, OctoBG"
+     About = "Optional. World markers, minimap icons, a transmog fix, a bigger cursor and more." },
+  # ---- optional extras: DmorphHelper first (2.0.0, moved out of ours), then the Vanilla Addon Index's DLL list ----
+  @{ Name = "DmorphHelper"; File = "DmorphHelper.dll"; Helper = "DmorphOcto"; Source = "helper\DmorphHelper.dll"; Script = "tools\install_helper.ps1"
+     Used = "DmorphOcto"; From = "bdot89, with DmorphOcto"; Page = "https://github.com/bdot89/DmorphOcto"
+     About = "For DmorphOcto: weapon glows, your own skin / face / hair, sizes and more. Comes with DmorphOcto and is put in by its own installer." },
   # (unticked unless you tick it, as in pfUI Octo's installer: it changes how often the game may search the auction house)
   @{ Name = "AuctionQueryThrottle"; Repo = "brues-code/AuctionQueryThrottle"; File = "AuctionQueryThrottle.dll"; From = "brues-code, GitHub"; Tag = "v1.2.0"
      Sha256 = "720B7AD72941206249DF23CB9D36ADDAFA2634F190081F7B33834B84AF184F5E"
@@ -713,6 +715,271 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
   return "Everything you ticked is already on its pinned version - nothing to do. $how"
 }
 
+# ------------------------------------------------------------------ addons from a git link (2.0.0)
+# (4 Dec 2026, user: "make it an addon installer also. People can put in the github link they want it will install
+# the addon and save it there cleanly this will check the github for updates and alert them when one is ready.")
+# An addon is followed on one branch (the repository's default, or the one in a /tree/<branch> link). Installing:
+# the branch's newest commit as a zip, every addon folder in it found by its .toc (the folder gets the .toc's name, so
+# "Addon-main" problems never happen), the old folder moved to DLL-backups\AddOns (3 kept per addon), then a clean
+# copy. What is followed is kept in <game>\OctoInstaller-addons.json. GitHub, Codeberg and octowow.st/git (Gitea).
+# A folder with a .git folder inside is OctoLauncher's (it updates it with git): never touched.
+$ADDONFILE = "OctoInstaller-addons.json"
+# (user: "Our pfui WDI octo BG / dmorph links should all be there as standard ... tickable") always in the list, with
+# a tick box; Folder = the folder it lands in. (OctoBG: bdot89/OctoBG is private; the public octowow-bg holds OctoBG\)
+$OURADDONS = @(
+  @{ Name = "pfUI Octo"; Folder = "pfUI"; Url = "https://github.com/bdot89/pfUI"; About = "the whole UI, 25 addons in one" },
+  @{ Name = "WhoDidIt"; Folder = "WhoDidIt"; Url = "https://github.com/bdot89/WhoDidIt"; About = "death recaps, meters, rankings" },
+  @{ Name = "OctoBG"; Folder = "OctoBG"; Url = "https://github.com/bdot89/octowow-bg"; About = "battleground score panel and more" },
+  @{ Name = "DmorphOcto"; Folder = "DmorphOcto"; Url = "https://github.com/bdot89/DmorphOcto"; About = "become anything: morphs, mounts, glows" }
+)
+
+# a pasted link (or owner/repo) -> where it lives
+function ConvertTo-Source([string]$text) {
+  $t = ($text.Trim() -replace '\.git$', '').TrimEnd('/')
+  if (-not $t) { throw "Paste the link of the addon's page first (like https://github.com/bdot89/OctoArenaFrames)." }
+  if ($t -notmatch '^[a-z]+://') {
+    if ($t -match '^[\w.-]+/[\w.-]+$') { $t = "https://github.com/" + $t } else { $t = "https://" + $t }
+  }
+  $u = $null
+  if (-not [Uri]::TryCreate($t, [UriKind]::Absolute, [ref]$u)) { throw "That isn't a link. Copy the address of the addon's page, like https://github.com/bdot89/OctoArenaFrames" }
+  $h = $u.Host.ToLower() -replace '^www\.', ''
+  $segs = @($u.AbsolutePath.Trim('/') -split '/' | Where-Object { $_ } | ForEach-Object { [Uri]::UnescapeDataString($_) })
+  $prefix = ""
+  if ($h -eq "octowow.st" -and $segs.Count -gt 0 -and $segs[0] -eq "git") { $prefix = "git/"; $segs = @($segs | Select-Object -Skip 1) }
+  if ($segs.Count -lt 2) { throw "That link doesn't point at one addon. Open the addon's own page and copy its address, like https://github.com/bdot89/OctoArenaFrames" }
+  $branch = ""
+  if ($segs.Count -ge 4 -and $segs[2] -eq "tree") { $branch = ($segs | Select-Object -Skip 3) -join "/" }
+  elseif ($segs.Count -ge 5 -and $segs[2] -eq "src" -and $segs[3] -eq "branch") { $branch = ($segs | Select-Object -Skip 4) -join "/" }
+  $kind = if ($h -eq "github.com") { "github" } else { "gitea" }
+  if ($h -eq "codeload.github.com" -or $h -eq "raw.githubusercontent.com") { $kind = "github"; $h = "github.com" }
+  return @{ Kind = $kind; Host = $h; Prefix = $prefix; Owner = $segs[0]; Repo = $segs[1]; Branch = $branch
+            Page = ("https://{0}/{1}{2}/{3}" -f $h, $prefix, $segs[0], $segs[1]) }
+}
+function Get-RepoApi($a) {
+  if ($a.Kind -eq "github") { return "https://api.github.com/repos/{0}/{1}" -f $a.Owner, $a.Repo }
+  return "https://{0}/{1}api/v1/repos/{2}/{3}" -f $a.Host, $a.Prefix, $a.Owner, $a.Repo
+}
+function Get-ZipUrl($a, [string]$sha) {
+  if ($a.Kind -eq "github") { return "https://codeload.github.com/{0}/{1}/zip/{2}" -f $a.Owner, $a.Repo, $sha }
+  return "https://{0}/{1}{2}/{3}/archive/{4}.zip" -f $a.Host, $a.Prefix, $a.Owner, $a.Repo, $sha
+}
+# a web error in plain words
+function Get-WebWhy($err, $a) {
+  $code = 0
+  try { $code = [int]$err.Exception.Response.StatusCode } catch { }
+  if ($code -eq 404) { return "not found - the link is wrong, or the repository is private or was deleted" }
+  if ($code -eq 403 -or $code -eq 429) { return "GitHub's limit for checks this hour is used up (60 an hour without an account) - try again later" }
+  return (Get-Why $err)
+}
+# the newest commit on the addon's branch -> @{ Sha; Date; Message; Branch }
+function Get-Latest($a) {
+  $api = Get-RepoApi $a
+  $br = $a.Branch
+  if (-not $br) {
+    $info = Invoke-RestMethod -Uri $api -Headers $headers -TimeoutSec 30
+    $br = $info.default_branch
+    if (-not $br) { throw "the repository has no branch yet" }
+  }
+  if ($a.Kind -eq "github") {
+    $c = Invoke-RestMethod -Uri ($api + "/commits/" + [Uri]::EscapeDataString($br)) -Headers $headers -TimeoutSec 30
+    return @{ Sha = $c.sha; Date = [string]$c.commit.committer.date; Message = [string]$c.commit.message; Branch = $br }
+  }
+  $b = Invoke-RestMethod -Uri ($api + "/branches/" + [Uri]::EscapeDataString($br)) -Headers $headers -TimeoutSec 30
+  return @{ Sha = $b.commit.id; Date = [string]$b.commit.timestamp; Message = [string]$b.commit.message; Branch = $br }
+}
+
+# the addon list kept in the game folder
+function Read-AddonList([string]$game) {
+  $list = New-Object System.Collections.ArrayList
+  $f = Join-Path $game $ADDONFILE
+  if (-not (Test-Path $f)) { return ,$list }
+  $raw = [IO.File]::ReadAllText($f)
+  if (-not $raw.Trim()) { return ,$list }
+  # (PS 5.1: ConvertFrom-Json hands back the whole array as one object - foreach on it walks the entries)
+  $parsed = ConvertFrom-Json $raw
+  foreach ($o in $parsed) {
+    $h = @{}
+    foreach ($p in $o.PSObject.Properties) { $h[$p.Name] = $p.Value }
+    $h.Folders = @($h.Folders | Where-Object { $_ })
+    [void]$list.Add($h)
+  }
+  return ,$list
+}
+function Save-AddonList([string]$game, $list) {
+  $json = ConvertTo-Json -InputObject @($list) -Depth 5
+  [IO.File]::WriteAllText((Join-Path $game $ADDONFILE), $json, (New-Object Text.UTF8Encoding($false)))
+}
+function Get-ShortDate([string]$iso) {
+  $d = [DateTime]::MinValue
+  if ([DateTime]::TryParse($iso, [ref]$d)) { return $d.ToString("d MMM yyyy") }
+  return ""
+}
+
+# every addon in an unpacked download: each .toc's folder (the top-most one; a .toc inside an addon's own folder is a
+# library of it). Name = the .toc's name (Name_TBC.toc / Name-Classic.toc beside Name.toc = the same addon).
+function Find-AddonFolders([string]$root) {
+  $tocs = @(Get-ChildItem -Path $root -Recurse -File -Filter "*.toc" |
+            Where-Object { $_.FullName -notmatch '\\\.git' } |
+            Sort-Object { ($_.FullName -split '\\').Count }, { $_.Name.Length })
+  $picked = @()
+  foreach ($t in $tocs) {
+    $dir = $t.Directory.FullName
+    $inside = @($picked | Where-Object { $dir -ieq $_.Dir -or $dir.StartsWith($_.Dir + "\", [StringComparison]::OrdinalIgnoreCase) })
+    if ($inside.Count -gt 0) { continue }
+    $name = [IO.Path]::GetFileNameWithoutExtension($t.Name) -replace '(?i)[-_](Vanilla|Classic|TBC|BCC|Wrath|WotLK|Cata|Mainline|Mists|Turtle|Era)$', ''
+    $picked += @{ Dir = $dir; Name = $name; Toc = $t.FullName }
+  }
+  return $picked
+}
+# keep the newest $keep backups of one addon
+function Remove-OldBackups([string]$game, [string]$name, [int]$keep = 3) {
+  $dir = Join-Path $game "DLL-backups\AddOns"
+  if (-not (Test-Path $dir)) { return }
+  $old = @(Get-ChildItem -Path $dir -Directory | Where-Object { $_.Name -match ('^' + [regex]::Escape($name) + '\.\d{8}-\d{6}$') } |
+           Sort-Object Name -Descending | Select-Object -Skip $keep)
+  foreach ($o in $old) { Remove-Item -Recurse -Force $o.FullName -ErrorAction SilentlyContinue }
+}
+function Backup-AddonFolder([string]$game, [string]$name, [string]$stamp) {
+  $src = Join-Path $game ("Interface\AddOns\" + $name)
+  if (-not (Test-Path $src)) { return }
+  $bakDir = Join-Path $game "DLL-backups\AddOns"
+  if (-not (Test-Path $bakDir)) { New-Item -ItemType Directory -Path $bakDir -Force | Out-Null }
+  $bak = Join-Path $bakDir ("{0}.{1}" -f $name, $stamp)
+  try { Move-Item -Path $src -Destination $bak -Force }
+  catch { throw "Couldn't move the old $name folder out of the way (a file in it is open). Close the game, and any window showing that folder, then try again." }
+  Remove-OldBackups $game $name
+}
+
+# install (or update) one followed addon. $rec = its entry (new entries too); $latest from Get-Latest (fetched when
+# not given). Returns the entry, filled in. Throws with a plain reason when nothing was changed.
+function Install-GitAddon([string]$game, $rec, $latest, $all, $say) {
+  if (-not (Test-GameDir $game)) { throw "Pick your game folder first - the one with WoW.exe in it." }
+  $label = $rec.Repo
+  if (-not $latest) {
+    try { $latest = Get-Latest $rec } catch { throw ("{0}: {1}" -f $label, (Get-WebWhy $_ $rec)) }
+  }
+  $addons = Join-Path $game "Interface\AddOns"
+  if (-not (Test-Path $addons)) { New-Item -ItemType Directory -Path $addons -Force | Out-Null }
+  $temp = Join-Path $game ("Addon-download-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+  New-Item -ItemType Directory -Path $temp | Out-Null
+  try {
+    & $say ("{0}: downloading ({1}, {2})..." -f $label, $latest.Branch, $latest.Sha.Substring(0, 7)) "dim"
+    $zpath = Join-Path $temp "addon.zip"
+    try { Invoke-WebRequest -Uri (Get-ZipUrl $rec $latest.Sha) -OutFile $zpath -Headers $headers -UseBasicParsing -TimeoutSec 300 }
+    catch { throw ("{0}: couldn't download - {1}" -f $label, (Get-WebWhy $_ $rec)) }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $un = Join-Path $temp "x"
+    try { [IO.Compression.ZipFile]::ExtractToDirectory($zpath, $un) }
+    catch { throw ("{0}: couldn't unpack the download - {1}" -f $label, (Get-Why $_)) }
+    $found = @(Find-AddonFolders $un)
+    if ($found.Count -eq 0) { throw ("{0}: there's no addon in it (no .toc file) - is it a WoW addon's page?" -f $label) }
+    # folders that are not ours to replace
+    foreach ($f in $found) {
+      $dst = Join-Path $addons $f.Name
+      if (Test-Path (Join-Path $dst ".git")) {
+        throw ("{0}: Interface\AddOns\{1} is kept up to date by OctoLauncher (it has a .git folder) - update it there, or remove it in OctoLauncher first." -f $label, $f.Name)
+      }
+      $other = @($all | Where-Object { $_ -ne $rec -and @($_.Folders) -contains $f.Name })
+      if ($other.Count -gt 0) { throw ("{0}: the {1} folder comes from {2} already - remove that one first." -f $label, $f.Name, $other[0].Page) }
+    }
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    # folders the old version had but this one hasn't: out (into the backups)
+    foreach ($old in @($rec.Folders)) {
+      if ($old -and -not (@($found | Where-Object { $_.Name -ieq $old }).Count -gt 0)) {
+        Backup-AddonFolder $game $old $stamp
+        & $say ("  {0}: not in the new version - moved to DLL-backups\AddOns." -f $old) "dim"
+      }
+    }
+    foreach ($f in $found) {
+      $dst = Join-Path $addons $f.Name
+      $was = Test-Path $dst
+      Backup-AddonFolder $game $f.Name $stamp
+      New-Item -ItemType Directory -Path $dst -Force | Out-Null
+      foreach ($c in @(Get-ChildItem -Path $f.Dir -Force | Where-Object { $_.Name -notmatch '^\.(git|github)$' -and $_.Name -ne '.gitattributes' })) {
+        Copy-Item -Path $c.FullName -Destination $dst -Recurse -Force
+      }
+      $ver = Get-TocVersion (Join-Path $dst ($f.Name + ".toc"))
+      & $say ("  {0}{1}: {2}." -f $f.Name, $(if ($ver) { " " + $ver } else { "" }), $(if ($was) { "updated (the old one is in DLL-backups\AddOns)" } else { "installed in Interface\AddOns" })) "good"
+    }
+    $mainToc = Join-Path $addons ($found[0].Name + "\" + $found[0].Name + ".toc")
+    $rec.Folders = @($found | ForEach-Object { $_.Name })
+    $rec.Name = $found[0].Name
+    $rec.Version = Get-TocVersion $mainToc
+    $rec.Sha = $latest.Sha
+    $rec.Date = $latest.Date
+    $rec.Latest = $latest.Sha
+    $rec.LatestDate = $latest.Date
+    $rec.LatestMessage = $latest.Message
+    $rec.Branch = $(if ($rec.Branch) { $rec.Branch } else { $latest.Branch })
+    $rec.Installed = (Get-Date).ToString("o")
+    $rec.Checked = (Get-Date).ToString("o")
+    $rec.Error = ""
+    return $rec
+  } finally {
+    Remove-Item -Recurse -Force $temp -ErrorAction SilentlyContinue
+  }
+}
+# a new addon from a pasted link
+function Add-GitAddon([string]$game, [string]$link, $say) {
+  $src = ConvertTo-Source $link
+  $all = Read-AddonList $game
+  $same = @($all | Where-Object { $_.Host -eq $src.Host -and $_.Owner -ieq $src.Owner -and $_.Repo -ieq $src.Repo })
+  if ($same.Count -gt 0) { throw ("{0} is in your list already - tick it there and press Install / update ticked." -f $same[0].Name) }
+  $rec = @{ Kind = $src.Kind; Host = $src.Host; Prefix = $src.Prefix; Owner = $src.Owner; Repo = $src.Repo; Branch = $src.Branch
+            Page = $src.Page; Folders = @(); Name = $src.Repo; Version = ""; Sha = ""; Date = ""; Latest = ""; LatestDate = ""
+            LatestMessage = ""; Installed = ""; Checked = ""; Error = "" }
+  & $say ("Adding {0} ..." -f $src.Page) "dim"
+  $rec = Install-GitAddon $game $rec $null $all $say
+  [void]$all.Add($rec)
+  Save-AddonList $game $all
+  return $rec
+}
+# look for updates -> how many are ready. Not again within $minutes of the last look (GitHub allows 60 looks an hour).
+function Update-AddonStatus([string]$game, $all, [int]$minutes, $say) {
+  $ready = 0
+  foreach ($r in $all) {
+    $last = [DateTime]::MinValue
+    $fresh = $minutes -gt 0 -and $r.Checked -and [DateTime]::TryParse($r.Checked, [ref]$last) -and ((Get-Date) - $last).TotalMinutes -lt $minutes -and -not $r.Error
+    if (-not $fresh) {
+      try {
+        $l = Get-Latest $r
+        $r.Latest, $r.LatestDate, $r.LatestMessage, $r.Error = $l.Sha, $l.Date, $l.Message, ""
+        if (-not $r.Branch) { $r.Branch = $l.Branch }
+      } catch { $r.Error = Get-WebWhy $_ $r; if ($say) { & $say ("{0}: couldn't check - {1}" -f $r.Name, $r.Error) "warn" } }
+      $r.Checked = (Get-Date).ToString("o")
+    }
+    if ($r.Latest -and $r.Sha -and $r.Latest -ne $r.Sha) { $ready++ }
+  }
+  Save-AddonList $game $all
+  return $ready
+}
+# stop following an addon; $delete = also move its folders into DLL-backups\AddOns
+function Remove-GitAddon([string]$game, $rec, [bool]$delete, $say) {
+  $all = Read-AddonList $game
+  $keep = New-Object System.Collections.ArrayList
+  foreach ($r in $all) { if (-not ($r.Host -eq $rec.Host -and $r.Owner -eq $rec.Owner -and $r.Repo -eq $rec.Repo)) { [void]$keep.Add($r) } }
+  if ($delete) {
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    foreach ($f in @($rec.Folders)) { if ($f) { Backup-AddonFolder $game $f $stamp; & $say ("{0}: removed (a copy is in DLL-backups\AddOns)." -f $f) "good" } }
+  } else { & $say ("{0}: no longer checked for updates (its files are left as they are)." -f $rec.Name) "good" }
+  Save-AddonList $game $keep
+}
+
+# (2.0.0) "alert them when one is ready": a Startup shortcut runs this with -Notify when Windows starts; it looks
+# once and shows a pop-up from the taskbar only when an update is ready
+function Get-StartupLink { return (Join-Path ([Environment]::GetFolderPath("Startup")) "Octo Installer update check.lnk") }
+function Set-StartupCheck([bool]$on, [string]$game) {
+  $lnk = Get-StartupLink
+  if (-not $on) { Remove-Item $lnk -ErrorAction SilentlyContinue; return }
+  $sh = New-Object -ComObject WScript.Shell
+  $s = $sh.CreateShortcut($lnk)
+  $s.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+  $s.Arguments = ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}" -Notify -GameDir "{1}"' -f $PSCommandPath, $game)
+  $s.WindowStyle = 7
+  $s.Description = "Octo Installer: tells you when an addon update is ready"
+  $s.Save()
+}
+
 if ($NoWindow) { return }
 
 # ------------------------------------------------------------------ the window
@@ -722,12 +989,49 @@ Add-Type -AssemblyName System.Drawing
 # started hidden from the .bat: a problem opening the window is shown, not swallowed
 trap {
   if ($Snapshot) { Write-Host ("Snapshot failed: " + $_.Exception.Message + " @ line " + $_.InvocationInfo.ScriptLineNumber); exit 1 }
-  [void][Windows.Forms.MessageBox]::Show("The installer couldn't start:`n`n" + $_.Exception.Message, "Octo DLL Installer", "OK", "Error")
+  if ($Notify) { exit 0 }
+  [void][Windows.Forms.MessageBox]::Show("The installer couldn't start:`n`n" + $_.Exception.Message, "Octo Installer", "OK", "Error")
   exit 1
+}
+$script:me = $PSCommandPath
+$script:psexe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+
+# ---- -Notify (the Startup shortcut, 2.0.0): look once, and a pop-up only when an addon update is ready
+if ($Notify) {
+  Start-Sleep -Seconds 45   # (the internet is often not up yet right after Windows starts)
+  if (-not (Test-GameDir $GameDir)) { exit 0 }
+  $list = Read-AddonList $GameDir
+  if ($list.Count -eq 0) { exit 0 }
+  $n = @(Update-AddonStatus $GameDir $list 0 $null)[-1]
+  if (-not $n) { exit 0 }
+  $names = @($list | Where-Object { $_.Latest -and $_.Sha -and $_.Latest -ne $_.Sha } | ForEach-Object { $_.Name })
+  $ni = New-Object Windows.Forms.NotifyIcon
+  $ni.Icon = [Drawing.SystemIcons]::Information
+  try { $ni.Icon = [Drawing.Icon]::ExtractAssociatedIcon((Join-Path $GameDir "WoW.exe")) } catch { }
+  $ni.Text = "Octo Installer - addon updates ready"
+  $ni.Visible = $true
+  $open = {
+    Start-Process $script:psexe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}" -Tab Addons -GameDir "{1}"' -f $script:me, $GameDir)
+    [Windows.Forms.Application]::Exit()
+  }
+  $ni.Add_BalloonTipClicked($open)
+  $ni.Add_Click($open)
+  $ni.ShowBalloonTip(30000, ("{0} addon update{1} ready" -f $n, $(if ($n -ne 1) { "s" } else { "" })),
+                     (($names -join ", ") + " - click here to open the Octo Installer and update."), "Info")
+  # (the taskbar icon stays for 15 minutes, so the pop-up can still be clicked from the notification list)
+  $quit = New-Object Windows.Forms.Timer
+  $quit.Interval = 15 * 60 * 1000
+  $quit.Add_Tick({ [Windows.Forms.Application]::Exit() })
+  $quit.Start()
+  [Windows.Forms.Application]::Run()
+  $ni.Visible = $false
+  $ni.Dispose()
+  exit 0
 }
 
 $bg = [Drawing.Color]::FromArgb(24, 25, 30)
 $panel = [Drawing.Color]::FromArgb(34, 36, 43)
+$line = [Drawing.Color]::FromArgb(52, 55, 66)
 $fg = [Drawing.Color]::FromArgb(230, 230, 235)
 $dim = [Drawing.Color]::FromArgb(150, 152, 165)
 $accent = [Drawing.Color]::FromArgb(80, 200, 255)
@@ -736,10 +1040,11 @@ $gold = [Drawing.Color]::FromArgb(255, 200, 70)
 $red = [Drawing.Color]::FromArgb(255, 95, 95)
 $font = New-Object Drawing.Font("Segoe UI", 10)
 $bold = New-Object Drawing.Font("Segoe UI Semibold", 10)
+$big = New-Object Drawing.Font("Segoe UI Semibold", 12)
 
 $W = 920   # width of the lists, the log and the rows of buttons
 $form = New-Object Windows.Forms.Form
-$form.Text = "Octo DLL Installer"
+$form.Text = "Octo Installer"
 $form.ClientSize = New-Object Drawing.Size((22 + $W + 22), 700)
 $form.StartPosition = "CenterScreen"
 $form.BackColor = $bg
@@ -748,6 +1053,8 @@ $form.Font = $font
 $form.FormBorderStyle = "FixedSingle"
 $form.MaximizeBox = $false
 
+# controls go into $script:into: the window, or one of the two tab pages
+$script:into = $form
 function Label($text, $x, $y, $w, $h, $color, $f) {
   $l = New-Object Windows.Forms.Label
   $l.Text = $text
@@ -755,7 +1062,7 @@ function Label($text, $x, $y, $w, $h, $color, $f) {
   $l.Size = New-Object Drawing.Size($w, $h)
   $l.ForeColor = $(if ($color) { $color } else { $fg })
   if ($f) { $l.Font = $f }
-  $form.Controls.Add($l)
+  $script:into.Controls.Add($l)
   return $l
 }
 function Button($text, $x, $y, $w, $color) {
@@ -768,34 +1075,57 @@ function Button($text, $x, $y, $w, $color) {
   $b.ForeColor = $color
   $b.BackColor = $panel
   $b.Font = $bold
-  $form.Controls.Add($b)
+  $b.Cursor = [Windows.Forms.Cursors]::Hand
+  $script:into.Controls.Add($b)
   return $b
 }
 
-Label "Octo DLL Installer" 20 14 222 34 $accent (New-Object Drawing.Font("Segoe UI Semibold", 18)) | Out-Null
-Label ("v" + $VERSION) 244 26 80 20 $dim | Out-Null
-Label "Install / update tool: puts the OctoWoW client DLLs in, or brings the ones you have up to the tested version (each file checked against its SHA-256)." 22 50 $W 22 $dim | Out-Null
-Label ("1.  Close the game completely.`n" +
-       "2.  Check the game folder below is right (the folder with WoW.exe in it). Use Browse if it isn't.`n" +
-       "3.  Tick the DLLs you want: the ones our addons use are ticked already, the extras under them are up to you.`n" +
-       "4.  Press Install / update. Then start the game from OctoLauncher as usual.") 22 82 $W 84 $fg | Out-Null
+Label "Octo Installer" 20 12 190 34 $accent (New-Object Drawing.Font("Segoe UI Semibold", 18)) | Out-Null
+Label ("v" + $VERSION) 212 24 80 20 $dim | Out-Null
+Label "Addons and client DLLs for OctoWoW: install from a link, kept up to date, and the old copy always kept." 22 48 $W 22 $dim | Out-Null
 
-Label "Game folder" 22 172 120 22 $dim $bold | Out-Null
+Label "Game folder" 22 78 120 22 $dim $bold | Out-Null
 $dirBox = New-Object Windows.Forms.TextBox
-$dirBox.Location = New-Object Drawing.Point(22, 196)
+$dirBox.Location = New-Object Drawing.Point(22, 102)
 $dirBox.Size = New-Object Drawing.Size(($W - 140), 26)
 $dirBox.BackColor = $panel
 $dirBox.ForeColor = $fg
 $dirBox.BorderStyle = "FixedSingle"
 $form.Controls.Add($dirBox)
-$browse = Button "Browse..." (22 + $W - 130) 192 130 $accent
-$dirState = Label "" 22 224 $W 22 $dim
+$browse = Button "Browse..." (22 + $W - 130) 98 130 $accent
+$dirState = Label "" 22 130 $W 22 $dim
 
-# the two lists: the DLLs our addons use, then the extras
+# ---- the two tabs: big buttons over a page each
+$tabAdd = Button "Addons" 22 160 210 $accent
+$tabDll = Button "DLLs" 240 160 210 $accent
+foreach ($t in @($tabAdd, $tabDll)) { $t.Height = 42; $t.Font = $big }
+$tabLine = New-Object Windows.Forms.Panel
+$tabLine.Location = New-Object Drawing.Point(22, 202)
+$tabLine.Size = New-Object Drawing.Size($W, 2)
+$tabLine.BackColor = $accent
+$form.Controls.Add($tabLine)
+$tabHint = Label "" 462 172 ($W - 440) 22 $dim
+$tabHint.TextAlign = "MiddleRight"
+$pageTop = 216
+function New-Page {
+  $p = New-Object Windows.Forms.Panel
+  $p.Location = New-Object Drawing.Point(0, $pageTop)
+  $p.Size = New-Object Drawing.Size((22 + $W + 22), 100)
+  $p.BackColor = $bg
+  $form.Controls.Add($p)
+  return $p
+}
+$pageAdd = New-Page
+$pageDll = New-Page
+
+# ================================================================== DLLs page
+$script:into = $pageDll
+Label ("Close the game, tick the DLLs you want (the ones our addons need are ticked already) and press Install / update.`n" +
+       "Then start the game from OctoLauncher, or the ""Play OctoWoW"" desktop shortcut this makes.") 22 0 $W 44 $fg | Out-Null
 $oursHead = Label "For our addons" 22 0 150 22 $green $bold
-$oursHint = Label "pfUI Octo, OctoBG, DmorphOcto and the rest use these - ticked to start with." 172 0 ($W - 150) 22 $dim
+$oursHint = Label "pfUI Octo, OctoBG and the rest use these - ticked to start with (WeirdUtils is optional)." 172 0 ($W - 150) 22 $dim
 $moreHead = Label "Optional extras" 22 0 150 22 $accent $bold
-$moreHint = Label "From the Vanilla Addon Index's DLL list. Tick only what you want. Right-click one to open its page." 172 0 ($W - 150) 22 $dim
+$moreHint = Label "DmorphOcto's helper, then the Vanilla Addon Index's DLL list. Tick only what you want. Right-click: its page." 172 0 ($W - 150) 22 $dim
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $openItem = $menu.Items.Add("Open its page")
 $openItem.Add_Click({
@@ -822,16 +1152,16 @@ function New-List($third, [int]$thirdW, $entries) {
     $item = New-Object Windows.Forms.ListViewItem($d.Name)
     $item.UseItemStyleForSubItems = $false
     [void]$item.SubItems.Add("")
-    if ($d.Ours) { $s = $item.SubItems.Add($d.Used); $s.ForeColor = $green }
+    if ($d.Ours) { $s = $item.SubItems.Add($d.Used); $s.ForeColor = $(if ($d.Optional) { $dim } else { $green }) }
     else { $s = $item.SubItems.Add($d.From); $s.ForeColor = $dim }
     $s = $item.SubItems.Add($(if ($d.Warn) { "(!) " + $d.Warn + " " + $d.About } else { $d.About }))
     if ($d.Warn) { $s.ForeColor = $gold }
     $tip = $d.About
     if ($d.Warn) { $tip = "Careful: " + $d.Warn + "`n" + $tip }
-    if ($d.Ours) { $tip += "`nUsed by: " + $d.Used }
+    if ($d.Used) { $tip += "`nUsed by: " + $d.Used }
     if ($d.Tag) { $tip += "`nInstalls: " + $d.Tag + " (the tested file, checked by its SHA-256)" }
     $item.ToolTipText = $tip + "`nRight-click: open its page."
-    $item.Checked = [bool]$d.Ours
+    $item.Checked = [bool]($d.Ours -and -not $d.Optional)
     $item.Tag = $d
     [void]$v.Items.Add($item)
   }
@@ -841,19 +1171,81 @@ function New-List($third, [int]$thirdW, $entries) {
     $hit = $s.HitTest($e.Location)
     if ($hit.Item) { $menu.Tag = $hit.Item; $openItem.Text = "Open " + $hit.Item.Tag.Name + "'s page"; $menu.Show($s, $e.Location) }
   })
-  $form.Controls.Add($v)
+  $script:into.Controls.Add($v)
   return $v
 }
 $viewOurs = New-List "Used by" 220 @($DLLS | Where-Object { $_.Ours })
 $viewMore = New-List "From" 150 @($DLLS | Where-Object { -not $_.Ours })
 $views = @($viewOurs, $viewMore)
 
-$all = Button "Tick ours only" 22 0 150 $dim
+$oursBtn = Button "Tick ours only" 22 0 150 $dim
 $none = Button "Untick all" 180 0 110 $dim
 $checkBtn = Button "Check for updates" (22 + $W - 350) 0 170 $accent
 $install = Button "Install / update" (22 + $W - 170) 0 170 $green
 
+# ================================================================== Addons page
+$script:into = $pageAdd
+Label ("Ours are in the list already: tick them and press Install / update ticked. Any other addon: paste its GitHub link (Codeberg and octowow.st/git work too).`n" +
+       "Each goes into Interface\AddOns the right way (the old copy kept in DLL-backups) and is checked for updates every time you open this.") 22 0 $W 44 $fg | Out-Null
+$urlBox = New-Object Windows.Forms.TextBox
+$urlBox.Location = New-Object Drawing.Point(22, 52)
+$urlBox.Size = New-Object Drawing.Size(($W - 190), 30)
+$urlBox.BackColor = $panel
+$urlBox.ForeColor = $fg
+$urlBox.BorderStyle = "FixedSingle"
+$urlBox.Font = New-Object Drawing.Font("Segoe UI", 12)
+$pageAdd.Controls.Add($urlBox)
+$addBtn = Button "Install addon" (22 + $W - 180) 50 180 $green
+$addBtn.Height = 32
+$listHead = Label "Your addons" 22 96 300 22 $green $bold
+$checkedLbl = Label "" (22 + $W - 520) 96 520 22 $dim
+$checkedLbl.TextAlign = "MiddleRight"
+$addView = New-Object Windows.Forms.ListView
+$addView.CheckBoxes = $true
+$addView.Location = New-Object Drawing.Point(22, 120)
+$addView.Size = New-Object Drawing.Size($W, 200)
+$addView.View = "Details"
+$addView.FullRowSelect = $true
+$addView.MultiSelect = $true
+$addView.HideSelection = $false
+$addView.BackColor = $panel
+$addView.ForeColor = $fg
+$addView.BorderStyle = "FixedSingle"
+$addView.HeaderStyle = "Nonclickable"
+$addView.ShowItemToolTips = $true
+[void]$addView.Columns.Add("Addon", 200)
+[void]$addView.Columns.Add("Version", 110)
+[void]$addView.Columns.Add("Yours is from", 120)
+[void]$addView.Columns.Add("Status", 250)
+[void]$addView.Columns.Add("From", ($W - 22 - 200 - 110 - 120 - 250))
+$pageAdd.Controls.Add($addView)
+$startupBox = New-Object Windows.Forms.CheckBox
+$startupBox.Text = "Tell me when an addon update is ready (a quick look each time Windows starts - a pop-up only when there is one)"
+$startupBox.Location = New-Object Drawing.Point(22, 0)
+$startupBox.Size = New-Object Drawing.Size($W, 24)
+$startupBox.ForeColor = $fg
+$pageAdd.Controls.Add($startupBox)
+$addCheck = Button "Check for updates" 22 0 170 $accent
+$addOpen = Button "Open page" 200 0 120 $dim
+$addRemove = Button "Remove" 328 0 110 $red
+$addUpd = Button "Install / update ticked" (22 + $W - 410) 0 220 $green
+$addUpdAll = Button "Update all" (22 + $W - 180) 0 180 $green
+$addMenu = New-Object Windows.Forms.ContextMenuStrip
+$amUpdate = $addMenu.Items.Add("Update now")
+$amPage = $addMenu.Items.Add("Open its page")
+$amFolder = $addMenu.Items.Add("Open its folder")
+$amRemove = $addMenu.Items.Add("Remove...")
+
+# ================================================================== under both pages
+$script:into = $form
 $progHead = Label "Progress" 22 0 300 22 $dim $bold
+$shortcut = New-Object Windows.Forms.LinkLabel
+$shortcut.Text = "Put an Octo Installer shortcut on my desktop"
+$shortcut.AutoSize = $true
+$shortcut.LinkColor = $dim
+$shortcut.ActiveLinkColor = $accent
+$shortcut.LinkBehavior = "HoverUnderline"
+$form.Controls.Add($shortcut)
 $log = New-Object Windows.Forms.RichTextBox
 $log.Location = New-Object Drawing.Point(22, 0)
 $log.Size = New-Object Drawing.Size($W, 92)
@@ -863,11 +1255,11 @@ $log.BorderStyle = "None"
 $log.ReadOnly = $true
 $log.Font = New-Object Drawing.Font("Consolas", 9)
 $form.Controls.Add($log)
-$footer = Label "Your old DLLs and addons are kept in DLL-backups in the game folder. Antivirus often blocks SuperWoW: see Antivirus help." 22 0 ($W - 170) 34 $dim
+$footer = Label "Old DLLs and addons are kept in DLL-backups in the game folder. Antivirus often blocks SuperWoW: see Antivirus help." 22 0 ($W - 170) 34 $dim
 $avBtn = Button "Antivirus help" (22 + $W - 150) 0 150 $gold
 
-# the window's height from the lists' rows; on a small screen the extras list
-# and the log give up room first, then the window scrolls
+# the window's height from the DLL lists' rows (the Addons page gets the same room); on a small screen the extras
+# list and the log give up room first, then the window scrolls
 function Get-ListHeight($v, [int]$rows) {
   $top, $rh = 26, 20
   try {
@@ -878,14 +1270,20 @@ function Get-ListHeight($v, [int]$rows) {
   return ($top + $rh * $rows + 4)
 }
 function Set-Layout([int]$moreRows, [int]$logH) {
-  $y = 254
+  $y = 52
   $oursHead.Top = $y; $oursHint.Top = $y; $y += 24
   $viewOurs.Top = $y; $viewOurs.Height = Get-ListHeight $viewOurs $viewOurs.Items.Count; $y += $viewOurs.Height + 12
   $moreHead.Top = $y; $moreHint.Top = $y; $y += 24
   $viewMore.Top = $y; $viewMore.Height = Get-ListHeight $viewMore $moreRows; $y += $viewMore.Height + 8
-  foreach ($b in @($all, $none, $checkBtn, $install)) { $b.Top = $y }
-  $y += 42
-  $progHead.Top = $y; $y += 24
+  foreach ($b in @($oursBtn, $none, $checkBtn, $install)) { $b.Top = $y }
+  $pageH = $y + 36
+  $pageDll.Height = $pageH
+  $pageAdd.Height = $pageH
+  foreach ($b in @($addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll)) { $b.Top = $y }
+  $startupBox.Top = $y - 30
+  $addView.Height = [Math]::Max(80, $startupBox.Top - 6 - $addView.Top)
+  $y = $pageTop + $pageH + 8
+  $progHead.Top = $y; $shortcut.Top = $y + 2; $shortcut.Left = 22 + $W - $shortcut.PreferredWidth; $y += 24
   $log.Top = $y; $log.Height = $logH; $y += $logH + 10
   $footer.Top = $y + 4; $avBtn.Top = $y; $y += 44
   return $y
@@ -897,6 +1295,14 @@ if ($need -gt $room) { $need = Set-Layout ([Math]::Max(3, $viewMore.Items.Count 
 if ($need -gt $room) { $need = Set-Layout 3 60 }
 if ($need -gt $room) { $form.AutoScroll = $true; $form.AutoScrollMinSize = New-Object Drawing.Size(0, $need); $need = $room }
 $form.ClientSize = New-Object Drawing.Size((22 + $W + 22), $need)
+
+# a grey hint in the empty link box
+try {
+  Add-Type -Namespace Octo -Name Cue -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
+'@
+  $form.Add_Load({ [void][Octo.Cue]::SendMessage($urlBox.Handle, 0x1501, [IntPtr]1, "https://github.com/someone/SomeAddon") })
+} catch { }
 
 $AVHELP = @"
 Windows Defender (and other antivirus programs) often block SuperWoW. It changes how the game runs, which looks like what cheats and viruses do. It's a well-known OctoWoW / Turtle WoW mod, but only allow it if you trust it.
@@ -933,6 +1339,31 @@ function Say([string]$text, [string]$kind) {
   [System.Windows.Forms.Application]::DoEvents()
 }
 
+# ---- tabs
+$script:curTab = ""
+$script:ready = 0
+function Show-TabLooks {
+  foreach ($t in @(@($tabAdd, "Addons"), @($tabDll, "DLLs"))) {
+    $b, $name = $t[0], $t[1]
+    if ($script:curTab -eq $name) {
+      $b.BackColor = $accent; $b.ForeColor = $bg; $b.FlatAppearance.BorderColor = $accent
+    } else {
+      $b.BackColor = $panel; $b.FlatAppearance.BorderColor = $line
+      $b.ForeColor = $(if ($name -eq "Addons" -and $script:ready -gt 0) { $gold } else { $fg })
+    }
+  }
+  $tabAdd.Text = $(if ($script:ready -gt 0) { "Addons  -  {0} update{1}" -f $script:ready, $(if ($script:ready -ne 1) { "s" } else { "" }) } else { "Addons" })
+}
+function Select-Tab([string]$name) {
+  $script:curTab = $name
+  $pageAdd.Visible = ($name -eq "Addons")
+  $pageDll.Visible = ($name -eq "DLLs")
+  Show-TabLooks
+}
+$tabAdd.Add_Click({ Select-Tab "Addons" })
+$tabDll.Add_Click({ Select-Tab "DLLs" })
+
+# ---- the DLLs page
 function Refresh-State {
   $g = $dirBox.Text.Trim()
   if (Test-GameDir $g) {
@@ -940,9 +1371,10 @@ function Refresh-State {
       $dirState.Text = "OK - WoW.exe and dlls.txt found."
       $dirState.ForeColor = $green
     } else {
-      $dirState.Text = "WoW.exe found, no dlls.txt yet (a fresh install) - Install / update makes it, and sets up VanillaFixes if needed."
+      $dirState.Text = "WoW.exe found, no dlls.txt yet (a fresh install) - the DLLs tab's Install / update makes it, and sets up VanillaFixes if needed."
       $dirState.ForeColor = $green
     }
+    try { if (-not $script:iconSet) { $form.Icon = [Drawing.Icon]::ExtractAssociatedIcon((Join-Path $g "WoW.exe")); $script:iconSet = $true } } catch { }
   } elseif ($g) {
     $dirState.Text = "No WoW.exe in this folder. Press Browse and pick the folder WoW.exe is in."
     $dirState.ForeColor = $red
@@ -959,6 +1391,7 @@ function Refresh-State {
       if ($have -like "needs *") { $it.Checked = $false }
     }
   }
+  Show-Addons
 }
 
 $browse.Add_Click({
@@ -968,18 +1401,22 @@ $browse.Add_Click({
   if ($dlg.ShowDialog($form) -eq "OK") { $dirBox.Text = $dlg.SelectedPath; Refresh-State }
 })
 $dirBox.Add_Leave({ Refresh-State })
-$all.Add_Click({
-  foreach ($it in $viewOurs.Items) { $it.Checked = -not ($it.SubItems[1].Text -like "needs *") }
+$oursBtn.Add_Click({
+  foreach ($it in $viewOurs.Items) { $it.Checked = (-not $it.Tag.Optional) -and -not ($it.SubItems[1].Text -like "needs *") }
   foreach ($it in $viewMore.Items) { $it.Checked = $false }
 })
 $none.Add_Click({ foreach ($v in $views) { foreach ($it in $v.Items) { $it.Checked = $false } } })
 
+$busyList = @($install, $checkBtn, $browse, $oursBtn, $none, $avBtn, $addBtn, $addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll, $tabAdd, $tabDll)
+function Set-Busy([bool]$on) {
+  foreach ($b in $busyList) { $b.Enabled = -not $on }
+  $form.Cursor = $(if ($on) { [Windows.Forms.Cursors]::WaitCursor } else { [Windows.Forms.Cursors]::Default })
+}
 function Run([bool]$check) {
   $picked = @(foreach ($v in $views) { foreach ($it in $v.Items) { if ($it.Checked) { $it.Tag } } })
   if ($picked.Count -eq 0) { Say "Tick at least one DLL first." "warn"; return }
   $log.Clear()
-  foreach ($b in @($install, $checkBtn, $browse, $all, $none, $avBtn)) { $b.Enabled = $false }
-  $form.Cursor = [Windows.Forms.Cursors]::WaitCursor
+  Set-Busy $true
   try {
     $g = $dirBox.Text.Trim()
     Say ("Game folder: " + $g) "dim"
@@ -990,19 +1427,268 @@ function Run([bool]$check) {
   } catch {
     Say ("Not done: " + $_.Exception.Message) "bad"
   } finally {
-    foreach ($b in @($install, $checkBtn, $browse, $all, $none, $avBtn)) { $b.Enabled = $true }
-    $form.Cursor = [Windows.Forms.Cursors]::Default
+    Set-Busy $false
     Refresh-State
   }
 }
 $install.Add_Click({ Run $false })
 $checkBtn.Add_Click({ Run $true })
 
+# ---- the Addons page
+$script:addons = New-Object System.Collections.ArrayList
+function Get-Ago([string]$iso) {
+  $d = [DateTime]::MinValue
+  if (-not $iso -or -not [DateTime]::TryParse($iso, [ref]$d)) { return "" }
+  $m = ((Get-Date) - $d).TotalMinutes
+  if ($m -lt 1) { return "just now" }
+  if ($m -lt 60) { return ("{0} min ago" -f [int]$m) }
+  if ($m -lt 48 * 60) { return ("{0} h ago" -f [int]($m / 60)) }
+  return $d.ToString("d MMM")
+}
+function Test-Ready($r) { return ([bool]($r.Latest -and $r.Sha -and $r.Latest -ne $r.Sha)) }
+function Test-Missing($r, [string]$g) {
+  foreach ($f in @($r.Folders)) { if ($f -and -not (Test-Path (Join-Path $g ("Interface\AddOns\" + $f)))) { return $true } }
+  return $false
+}
+function Get-AddonKey($r) { return ("{0}/{1}/{2}" -f $r.Host, $r.Owner, $r.Repo).ToLower() }
+function Show-Addons {
+  $g = $dirBox.Text.Trim()
+  $script:addons = $(if (Test-GameDir $g) { try { Read-AddonList $g } catch { Say ("Couldn't read " + $ADDONFILE + ": " + $_.Exception.Message) "bad"; New-Object System.Collections.ArrayList } } else { New-Object System.Collections.ArrayList })
+  # ticks stay on through a refresh
+  $was = @{}
+  foreach ($i in $addView.Items) { if ($i.Checked -and $i.Tag) { $was[(Get-AddonKey $i.Tag)] = $true } }
+  $addView.BeginUpdate()
+  $addView.Items.Clear()
+  $script:ready = 0
+  $last = ""
+  # ours first (followed or not), then the rest
+  $rows = New-Object System.Collections.ArrayList
+  foreach ($o in $OURADDONS) {
+    $src = ConvertTo-Source $o.Url
+    $m = @($script:addons | Where-Object { $_.Host -eq $src.Host -and $_.Owner -ieq $src.Owner -and $_.Repo -ieq $src.Repo })
+    if ($m.Count -gt 0) { [void]$rows.Add($m[0]) }
+    else { [void]$rows.Add(@{ Builtin = $true; Name = $o.Name; Folder = $o.Folder; Url = $o.Url; Page = $src.Page; About = $o.About; Host = $src.Host; Owner = $src.Owner; Repo = $src.Repo }) }
+  }
+  foreach ($r in $script:addons) { if (-not $rows.Contains($r)) { [void]$rows.Add($r) } }
+  foreach ($r in $rows) {
+    if ($r.Builtin) {
+      $it = New-Object Windows.Forms.ListViewItem($r.Name)
+      $it.UseItemStyleForSubItems = $false
+      $it.Font = $bold
+      $dst = Join-Path $g ("Interface\AddOns\" + $r.Folder)
+      $ver = if (Test-Path $dst) { Get-TocVersion (Join-Path $dst ($r.Folder + ".toc")) } else { "" }
+      [void]$it.SubItems.Add($ver)
+      [void]$it.SubItems.Add("")
+      $st = $it.SubItems.Add("")
+      if (Test-Path (Join-Path $dst ".git")) { $st.Text = "In OctoLauncher (it updates it there)"; $st.ForeColor = $dim }
+      elseif (Test-Path $dst) { $st.Text = "Installed - tick it to update it from here"; $st.ForeColor = $fg }
+      else { $st.Text = "Not installed - tick it to install"; $st.ForeColor = $accent }
+      $s = $it.SubItems.Add("ours: " + $r.About); $s.ForeColor = $green
+      $it.ToolTipText = $r.Page + "`nTick it, then press Install / update ticked. Double-click: open its page."
+      $it.Tag = $r
+      $it.Checked = [bool]$was[(Get-AddonKey $r)]
+      [void]$addView.Items.Add($it)
+      continue
+    }
+    $it = New-Object Windows.Forms.ListViewItem($(if (@($r.Folders).Count -gt 1) { "{0}  (+{1} more)" -f $r.Name, (@($r.Folders).Count - 1) } else { $r.Name }))
+    $it.UseItemStyleForSubItems = $false
+    $it.Font = $bold
+    [void]$it.SubItems.Add([string]$r.Version)
+    [void]$it.SubItems.Add((Get-ShortDate $r.Date))
+    $st = $it.SubItems.Add("")
+    $tip = $r.Page + "`nFolders: " + (@($r.Folders) -join ", ") + "`nBranch: " + $r.Branch
+    if (Test-Missing $r $g) {
+      $st.Text = "Folder missing - press Update to put it back"; $st.ForeColor = $red; $script:ready++
+    } elseif (Test-Ready $r) {
+      $st.Text = "Update ready (" + (Get-ShortDate $r.LatestDate) + ")"; $st.ForeColor = $gold; $st.Font = $bold; $script:ready++
+      $msg = ([string]$r.LatestMessage -split "`n")[0]
+      if ($msg) { $tip += "`nNewest change: " + $msg }
+    } elseif ($r.Error) {
+      $st.Text = "Couldn't check: " + $r.Error; $st.ForeColor = $gold
+    } elseif ($r.Latest) {
+      $st.Text = "Up to date"; $st.ForeColor = $green
+    } else {
+      $st.Text = "Not checked yet"; $st.ForeColor = $dim
+    }
+    $from = $r.Owner + "/" + $r.Repo
+    if ($r.Host -ne "github.com") { $from = $r.Host + "/" + $r.Prefix + $from }
+    if ($r.Branch -and $r.Branch -notmatch '^(main|master)$') { $from += " (" + $r.Branch + ")" }
+    $s = $it.SubItems.Add($from); $s.ForeColor = $dim
+    $it.ToolTipText = $tip + "`nDouble-click: open its page. Right-click: more."
+    $it.Tag = $r
+    $it.Checked = [bool]$was[(Get-AddonKey $r)]
+    [void]$addView.Items.Add($it)
+    if ($r.Checked -and $r.Checked -gt $last) { $last = $r.Checked }
+  }
+  $addView.EndUpdate()
+  $listHead.Text = $(if ($script:addons.Count -gt 0) { "Your addons ({0})" -f $script:addons.Count } else { "Your addons" })
+  $checkedLbl.Text = $(if ($last) { "Last looked for updates: " + (Get-Ago $last) } else { "" })
+  $addUpdAll.Text = $(if ($script:ready -gt 0) { "Update all ({0})" -f $script:ready } else { "Update all" })
+  $tabHint.Text = $(if ($script:ready -gt 0) { "" } else { "" })
+  Show-TabLooks
+}
+# the ticked rows; none ticked = the clicked (selected) ones
+function Get-Picked {
+  $t = @($addView.CheckedItems | Where-Object { $_.Tag } | ForEach-Object { $_.Tag })
+  if ($t.Count -gt 0) { return $t }
+  return @($addView.SelectedItems | Where-Object { $_.Tag } | ForEach-Object { $_.Tag })
+}
+# run an addon job with the buttons off; $work gets the game folder
+function Invoke-AddonJob([scriptblock]$work) {
+  $g = $dirBox.Text.Trim()
+  if (-not (Test-GameDir $g)) { Say "Pick your game folder first (Browse) - the one with WoW.exe in it." "warn"; return }
+  $log.Clear()
+  Set-Busy $true
+  try { & $work $g; try { Set-Content -Path $memo -Value $g } catch { } }
+  catch { Say ("Not done: " + $_.Exception.Message) "bad" }
+  finally { Set-Busy $false; Show-Addons }
+}
+function Add-FromBox {
+  Invoke-AddonJob {
+    param($g)
+    $r = @(Add-GitAddon $g $urlBox.Text ${function:Say})[-1]
+    Say "" ""
+    Say ("Done! {0} is installed and will be checked for updates. In game: /reload (or log in) to load it." -f $r.Name) "good"
+    $urlBox.Text = ""
+  }
+}
+$addBtn.Add_Click({ Add-FromBox })
+$urlBox.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq "Return") { $e.SuppressKeyPress = $true; Add-FromBox } })
+# update these addons (entries from the list on disk, matched by where they come from)
+function Update-These($picked) {
+  Invoke-AddonJob {
+    param($g)
+    $all = Read-AddonList $g
+    $done, $bad = 0, 0
+    foreach ($p in $picked) {
+      if ($p.Builtin) {
+        # one of ours, not followed yet: install it from its link
+        try { [void](Add-GitAddon $g $p.Url ${function:Say}); $done++ } catch { Say ("{0}: {1}" -f $p.Name, $_.Exception.Message) "bad"; $bad++ }
+        $all = Read-AddonList $g
+        continue
+      }
+      $m = @($all | Where-Object { $_.Host -eq $p.Host -and $_.Owner -eq $p.Owner -and $_.Repo -eq $p.Repo })[0]
+      if (-not $m) { continue }
+      Say ("Updating {0}..." -f $m.Name) "dim"
+      try { [void](Install-GitAddon $g $m $null $all ${function:Say}); $done++ }
+      catch { Say $_.Exception.Message "bad"; $bad++ }
+      Save-AddonList $g $all
+    }
+    Say "" ""
+    if ($bad -gt 0) { Say ("{0} updated, {1} not (in red above)." -f $done, $bad) "warn" }
+    elseif ($done -gt 0) { Say ("Done! {0} addon{1} installed / updated. In game: /reload (or log in) to load it." -f $done, $(if ($done -ne 1) { "s" } else { "" })) "good" }
+    foreach ($i in $addView.Items) { $i.Checked = $false }
+  }
+}
+$addUpdAll.Add_Click({
+  $g = $dirBox.Text.Trim()
+  $todo = @($script:addons | Where-Object { (Test-Ready $_) -or (Test-Missing $_ $g) })
+  if ($todo.Count -eq 0) { $log.Clear(); Say "Nothing to update - press Check for updates to look again." "ok"; return }
+  Update-These $todo
+})
+$addUpd.Add_Click({
+  $p = Get-Picked
+  if ($p.Count -eq 0) { Say "Tick the addons you want first." "warn"; return }
+  Update-These $p
+})
+$addCheck.Add_Click({
+  Invoke-AddonJob {
+    param($g)
+    $all = Read-AddonList $g
+    if ($all.Count -eq 0) { Say "No addons in the list yet - paste a link above first." "warn"; return }
+    Say ("Looking for updates to {0} addon{1}..." -f $all.Count, $(if ($all.Count -ne 1) { "s" } else { "" })) "dim"
+    $n = @(Update-AddonStatus $g $all 0 ${function:Say})[-1]
+    if ($n -gt 0) { Say ("{0} update{1} ready - press Update all." -f $n, $(if ($n -ne 1) { "s" } else { "" })) "warn" }
+    else { Say "Everything is up to date." "good" }
+  }
+})
+function Open-AddonPage { foreach ($p in (Get-Picked)) { try { Start-Process $p.Page } catch { } } }
+$addOpen.Add_Click({ if ((Get-Picked).Count -eq 0) { Say "Click an addon in the list first." "warn" } else { Open-AddonPage } })
+$addView.Add_DoubleClick({ Open-AddonPage })
+function Remove-Picked {
+  $p = @(Get-Picked | Where-Object { -not $_.Builtin })
+  if ($p.Count -eq 0) { Say "Tick (or click) an addon this installer put in first." "warn"; return }
+  $names = ($p | ForEach-Object { $_.Name }) -join ", "
+  $r = [Windows.Forms.MessageBox]::Show($form,
+    ("Remove {0}?`n`nYes = remove it from Interface\AddOns (a copy goes to DLL-backups\AddOns, so you can get it back).`nNo = keep its files, just stop checking it for updates." -f $names),
+    "Remove addon", "YesNoCancel", "Question")
+  if ($r -eq "Cancel") { return }
+  Invoke-AddonJob { param($g) foreach ($x in $p) { Remove-GitAddon $g $x ($r -eq "Yes") ${function:Say} } }
+}
+$addRemove.Add_Click({ Remove-Picked })
+$addView.Add_MouseUp({
+  param($s, $e)
+  if ($e.Button -ne [Windows.Forms.MouseButtons]::Right) { return }
+  $hit = $s.HitTest($e.Location)
+  if (-not $hit.Item -or -not $hit.Item.Tag) { return }
+  if (-not $hit.Item.Selected) { $s.SelectedItems.Clear(); $hit.Item.Selected = $true }
+  $addMenu.Show($s, $e.Location)
+})
+$amUpdate.Add_Click({ Update-These (Get-Picked) })
+$amPage.Add_Click({ Open-AddonPage })
+$amFolder.Add_Click({
+  $g = $dirBox.Text.Trim()
+  foreach ($p in (Get-Picked)) { $d = Join-Path $g ("Interface\AddOns\" + $(if ($p.Folder) { $p.Folder } else { @($p.Folders)[0] })); if (Test-Path $d) { Start-Process explorer.exe $d } }
+})
+$amRemove.Add_Click({ Remove-Picked })
+
+$startupBox.Checked = Test-Path (Get-StartupLink)
+$startupBox.Add_CheckedChanged({
+  $g = $dirBox.Text.Trim()
+  if ($startupBox.Checked -and -not (Test-GameDir $g)) { $startupBox.Checked = $false; Say "Pick your game folder first." "warn"; return }
+  try {
+    Set-StartupCheck $startupBox.Checked $g
+    Say $(if ($startupBox.Checked) { "On: when Windows starts, the installer looks for addon updates once and pops up only when one is ready." } else { "Off: no more looks when Windows starts." }) "good"
+  } catch { Say ("Couldn't change that: " + $_.Exception.Message) "bad" }
+})
+
+$shortcut.Add_LinkClicked({
+  try {
+    $sh = New-Object -ComObject WScript.Shell
+    $s = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "Octo Installer.lnk"))
+    $s.TargetPath = $script:psexe
+    $s.Arguments = ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "{0}"' -f $script:me)
+    $s.WindowStyle = 7
+    $wow = Join-Path $dirBox.Text.Trim() "WoW.exe"
+    if (Test-Path $wow) { $s.IconLocation = "$wow,0" }
+    $s.Description = "Octo Installer: addons and DLLs for OctoWoW"
+    $s.Save()
+    Say "Desktop shortcut ""Octo Installer"" made." "good"
+  } catch { Say ("Couldn't make the shortcut: " + $_.Exception.Message) "bad" }
+})
+
+# ---- start
 $dirBox.Text = $(if ($GameDir) { $GameDir } else { Find-GameDir })
 Refresh-State
-Say "Ready. Close the game, tick what you want and press Install / update." "dim"
-# (the Install button has the focus, so the folder text doesn't start highlighted)
-$form.Add_Shown({ $form.ActiveControl = $install })
+# which tab first: -Tab; else the DLLs when one our addons need is missing; else the Addons
+$first = $Tab
+if ($first -notin @("Addons", "DLLs")) {
+  $first = "Addons"
+  foreach ($it in $viewOurs.Items) { if (-not $it.Tag.Optional -and $it.SubItems[1].Text -match "^not installed") { $first = "DLLs" } }
+}
+Select-Tab $first
+Say "Ready. Addons tab: paste a link to install an addon. DLLs tab: tick what you want and press Install / update." "dim"
+# a look for addon updates once the window is up (not again within 20 minutes: GitHub allows 60 looks an hour)
+$form.Add_Shown({
+  $form.ActiveControl = $(if ($script:curTab -eq "Addons") { $urlBox } else { $install })
+  if ($script:addons.Count -gt 0 -and -not $Snapshot) {
+    $t = New-Object Windows.Forms.Timer
+    $t.Interval = 300
+    $t.Add_Tick({
+      $this.Stop()
+      $g = $dirBox.Text.Trim()
+      $checkedLbl.Text = "Looking for updates..."
+      [Windows.Forms.Application]::DoEvents()
+      try {
+        $all = Read-AddonList $g
+        $n = @(Update-AddonStatus $g $all 20 $null)[-1]
+        Show-Addons
+        if ($n -gt 0) { Say ("{0} addon update{1} ready - Addons tab > Update all." -f $n, $(if ($n -ne 1) { "s" } else { "" })) "warn" }
+      } catch { Show-Addons }
+    })
+    $t.Start()
+  }
+})
 if ($Snapshot) {
   # (screenshots for the README: the window shown for a moment on top, with
   # -SnapshotCheck after a "Check for updates", and copied from the screen)

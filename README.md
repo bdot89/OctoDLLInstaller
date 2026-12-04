@@ -1,4 +1,20 @@
-# Octo DLL Installer
+# Octo Installer (Octo DLL Installer)
+
+**Two tabs:** **Addons** (install any addon from its GitHub link and keep it up to date) and **DLLs** (the OctoWoW client DLLs). Start it with **`Octo Installer.bat`**.
+
+## Addons tab (new in 2.0.0)
+
+![The Addons tab](images/addons.png)
+
+- **Our addons are listed already:** pfUI Octo, WhoDidIt, OctoBG and DmorphOcto. Tick the ones you want and press **Install / update ticked**.
+- **Any other addon:** paste its GitHub page link (Codeberg and octowow.st/git links work too) and press **Install addon** (or Enter).
+- It finds every addon in the download by its `.toc` file and names the folder right (no more `Addon-main` folders). The old folder goes to `DLL-backups\AddOns` (the newest 3 are kept).
+- Each time you open it, it looks for updates: ready ones show in gold and the tab says how many. **Update all** does them all.
+- Tick **Tell me when an addon update is ready** for a pop-up when Windows starts (only when there is an update).
+- Addons OctoLauncher put in (they have a `.git` folder) are left alone: the launcher updates those.
+- What it follows is kept in `OctoInstaller-addons.json` in the game folder.
+
+## DLLs tab
 
 An **install / update tool** for the **OctoWoW** client DLLs. It puts in the DLLs you don't have yet, and brings the ones you have up to the tested version, straight from their authors' release pages. Every DLL is **pinned**: one release, checked by its SHA-256 (see [Pinned versions](#pinned-versions)).
 Tick what you want, press **Install / update**. No add-ons needed. Run it again any time to update.
@@ -38,7 +54,7 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 
 1. **Download** the zip from the [latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) and unzip it anywhere.
 2. **Close the game** completely.
-3. Double-click **`Install or update DLLs.bat`**. The window opens.
+3. Double-click **`Octo Installer.bat`**. The window opens.
 4. Check the **game folder** is right (the folder with `WoW.exe` in it). If it isn't, press **Browse** and pick it.
 5. **Tick** the DLLs you want. The top list, **For our addons**, is ticked to start with; the **Optional extras** under it are up to you.
 6. Press **Install / update**. When it says *Done*, start the game from **OctoLauncher** as usual, or with the **Play OctoWoW** desktop shortcut (never `WoW.exe` itself).
@@ -48,7 +64,7 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 
 ![After a check: what's newest and what would change](images/check.png)
 
-## For our addons (ticked to start with)
+## For our addons (ticked to start with, except WeirdUtils)
 
 | DLL | What it does | Used by |
 | --- | --- | --- |
@@ -56,12 +72,11 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 | [SuperWoW](https://github.com/balakethelock/SuperWoW) | Unit GUIDs, cast events, focus and mouseover casting | nearly all of them |
 | [nampower](https://github.com/brues-code/nampower) | Faster spell casting (less delay between casts) and spell events for add-ons | pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoRank, OctoArenaFrames, UpsiAuras, HoryRogue |
 | [UnitXP_SP3](https://github.com/brues-code/UnitXP_SP3) | Distances, line of sight, better camera and targeting options | pfUI Octo, WhoDidIt |
-| [WeirdUtils](https://codeberg.org/MarcelineVQ/WeirdUtils) | World markers, minimap icons, a transmog fix, a bigger cursor and more | pfUI Octo, OctoBG |
-| [DmorphHelper](https://github.com/bdot89/DmorphOcto) | Weapon glows, your own skin / face / hair, sizes and more. Comes with DmorphOcto and is put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder | DmorphOcto |
+| [WeirdUtils](https://codeberg.org/MarcelineVQ/WeirdUtils) | Optional (unticked to start with). World markers, minimap icons, a transmog fix, a bigger cursor and more | optional for pfUI Octo, OctoBG |
 
 ## Optional extras (unticked)
 
-From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'s DLL list. When a DLL comes with an addon, the addon goes into `Interface\AddOns` too.
+From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'s DLL list. When a DLL comes with an addon, the addon goes into `Interface\AddOns` too. First in the list: **DmorphHelper** (weapon glows, your own skin / face / hair for DmorphOcto), put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder. First in the list: **DmorphHelper** (weapon glows, your own skin / face / hair for DmorphOcto), put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder.
 
 | DLL | What it does |
 | --- | --- |
@@ -199,7 +214,7 @@ The tool prints the right one of these for your setup when it's done.
 
 ## Nothing opens?
 
-Right-click **`Install or update DLLs.bat`** > **Run as administrator**, or right-click `installer\OctoDLLInstaller.ps1` > **Run with PowerShell**.
+Right-click **`Octo Installer.bat`** > **Run as administrator**, or right-click `installer\OctoDLLInstaller.ps1` > **Run with PowerShell**.
 
 ---
 

@@ -1,3 +1,9 @@
+OCTO INSTALLER 2.0.0 - two tabs:
+  Addons: our addons (pfUI Octo, WhoDidIt, OctoBG, DmorphOcto) are listed - tick and press
+          Install / update ticked. Any other addon: paste its GitHub link, press Install addon.
+          Checked for updates each time you open it; old copies go to DLL-backups\AddOns.
+  DLLs:   as below. WeirdUtils is now optional (unticked); DmorphHelper is in the extras.
+
 OCTO DLL INSTALLER
 ==================
 
@@ -48,7 +54,7 @@ WHITE TEXTURES, THEN ERROR #132
 
 HOW TO USE
   1. Close the game completely.
-  2. Double-click "Install or update DLLs.bat". A window opens.
+  2. Double-click "Octo Installer.bat". A window opens.
   3. Check the game folder at the top is right: the folder with WoW.exe in it.
      If it isn't, press Browse and pick it.
   4. Tick the DLLs you want. The top list ("For our addons") is ticked to start
@@ -183,5 +189,5 @@ UNDO
   dlls.txt.pfui-backup back to dlls.txt. To drop one DLL, take its line out of
   dlls.txt.
 
-Nothing opens? Right-click "Install or update DLLs.bat" > Run as administrator, or run
+Nothing opens? Right-click "Octo Installer.bat" > Run as administrator, or run
 installer\OctoDLLInstaller.ps1 with PowerShell.
