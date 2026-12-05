@@ -1,26 +1,54 @@
-# Octo Installer (Octo DLL Installer)
+<p align="center"><img src="docs/banner.png" alt="Octo Installer" width="100%"></p>
 
-**Two tabs:** **Addons** (install any addon from its GitHub link and keep it up to date) and **DLLs** (the OctoWoW client DLLs). Start it with **`Octo Installer.bat`**.
+<p align="center">
+  <a href="https://github.com/bdot89/OctoDLLInstaller/releases/latest"><img src="https://img.shields.io/github/v/release/bdot89/OctoDLLInstaller?label=download&style=for-the-badge&color=50dc78" alt="Download"></a>
+  <img src="https://img.shields.io/badge/WoW-1.12.1%20%C2%B7%20OctoWoW-9a6bff?style=for-the-badge" alt="WoW 1.12.1 OctoWoW">
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux-33b3ff?style=for-the-badge" alt="Windows and Linux">
+  <img src="https://img.shields.io/badge/price-free-33ffcc?style=for-the-badge" alt="Free">
+</p>
 
-## Addons tab (new in 2.0.0)
+# 🐙 Octo Installer
 
-![The Addons tab](images/addons.png)
+**Every addon and client DLL for OctoWoW, in one window.** Paste a link, tick a box, press Install. It keeps them up to date and tells you when there's something new. No launcher needed.
 
-- **Our addons are listed already:** pfUI Octo, WhoDidIt, OctoBG, DmorphOcto and BigWigs (Hapto's, from octowow.st). Tick the ones you want and press **Install / update ticked**.
-- **Any other addon:** paste its GitHub page link (Codeberg and octowow.st/git links work too) and press **Install addon** (or Enter).
-- It finds every addon in the download by its `.toc` file and names the folder right (no more `Addon-main` folders). The old folder goes to `DLL-backups\AddOns` (the newest 3 are kept).
-- Each time you open it, it looks for updates: ready ones show in gold and the tab says how many. **Update all** does them all.
-- Tick **Tell me when an addon update is ready** for a pop-up when Windows starts (only when there is an update).
-- Addons OctoLauncher put in (they have a `.git` folder) are left alone: the launcher updates those.
+- 🔗 **Paste any addon's GitHub link** and it installs (Codeberg and octowow.st/git links work too)
+- ✅ **Ours are listed already**: pfUI Octo, WhoDidIt, OctoBG, DmorphOcto and BigWigs. Just tick them
+- 🔔 **Update alerts**: it looks every time you open it, and can pop up when Windows starts. **Update all** in one click
+- 📁 **Always the right folder name**: found by the addon's `.toc`, never `Addon-main`
+- 🛟 **Your old copy is kept** in `DLL-backups`, so there's always a way back
+- 🧹 **Remove** any addon from the list, with or without deleting it
+- 🔌 **Client DLLs**: SuperWoW, nampower, ClassicAPI, UnitXP and more, each one checked by its SHA-256
+- 🎮 **Fresh install?** It also sets up VanillaFixes and a **Play OctoWoW** desktop shortcut
+
+## ⚡ How easy
+
+1. ⬇️ **Download** `OctoDLLInstaller-v….zip` from [the latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) (not "Source code") and unzip it anywhere
+2. 🖱️ Double-click **`Octo Installer.bat`**. It finds your game folder by itself
+3. ✅ **Addons** tab: tick what you want, or paste a link, and press **Install**
+4. 🔌 **DLLs** tab: close the game, press **Install / update**
+5. 🎮 Play. `/reload` in game loads a new addon
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="images/addons.png" alt="The Addons tab: ours listed, an update ready, others up to date" width="49%">
+  <img src="images/dlls.png" alt="The DLLs tab after Check for updates" width="49%">
+</p>
+
+## 📦 Addons tab
+
+- **Ours are always in the list.** Tick the ones you want and press **Install / update ticked**. Not installed ones say so in blue.
+- **Any other addon:** paste its page link and press **Install addon** (or Enter). It follows the repository's main branch, or the branch in a `/tree/<branch>` link.
+- **Updates:** ready ones show in gold, the tab says how many, and **Update all** does them all. Tick *Tell me when an addon update is ready* for a pop-up when Windows starts (only when there is one).
+- **Coming from OctoLauncher?** Addons the launcher put in (they have a `.git` folder) show "In OctoLauncher". Tick one to take it over: the launcher's copy goes to `DLL-backups\AddOns` and this keeps it up to date from then on. Remove it from the launcher's Addons list too, or the launcher may put its copy back.
+- **Remove:** *Yes* deletes it (a copy goes to `DLL-backups\AddOns`, the newest 3 are kept), *No* only takes it off the list. *Show ours again* brings ours back.
+- Right-click a row: update, open its page, open its folder, remove. Double-click: its page.
 - What it follows is kept in `OctoInstaller-addons.json` in the game folder.
 
-## DLLs tab
+## 🔌 DLLs tab
 
-An **install / update tool** for the **OctoWoW** client DLLs. It puts in the DLLs you don't have yet, and brings the ones you have up to the tested version, straight from their authors' release pages. Every DLL is **pinned**: one release, checked by its SHA-256 (see [Pinned versions](#pinned-versions)).
-Tick what you want, press **Install / update**. No add-ons needed. Run it again any time to update.
+It puts in the client DLLs you don't have yet, and brings the ones you have up to the tested version, straight from their authors' release pages. Every DLL is **pinned**: one release, checked by its SHA-256 (see [Pinned versions](#pinned-versions)). Run it again any time to update.
 **On Linux?** See [Linux](#linux-wine-proton-lutris): one terminal command does the same.
-
-![The installer window](images/window.png)
 
 ## Fresh install: the whole setup, step by step
 
@@ -34,7 +62,7 @@ New OctoWoW install, or the DLLs or addons don't work? Do these in order.
    - puts in **VanillaFixes** (`VanillaFixes.exe` + `VfPatcher.dll`, nothing else) if it is missing,
    - puts in **SuperWoW**, which the launcher doesn't install.
 5. If the tool says a file is **missing** afterwards, your antivirus removed it: see *SuperWoW and Windows Defender* below, or use OctoLauncher's **Restore blocked files**, then press Install / update again.
-6. **Add pfUI Octo in the launcher:** OctoLauncher > **Addons** > **Add custom git addon** > paste
+6. **Add pfUI Octo:** tick it in this tool's **Addons** tab and press Install. Or in the launcher: OctoLauncher > **Addons** > **Add custom git addon** > paste
    **`https://github.com/bdot89/pfUI`** > **Install**. The launcher then keeps it up to date. (Use that exact link: it is the repository the launcher can read. The *pfUI-Octo* repository is where the releases are.)
 7. Start the game **from OctoLauncher**, or with the **Play OctoWoW** shortcut the tool puts on your desktop. The first time after new DLLs went in, VanillaFixes may ask you to confirm the DLL list: say yes.
 
@@ -50,11 +78,11 @@ The DLLs only load when the game starts **through VanillaFixes**. Starting `WoW.
 
 With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything white a few seconds after logging in, then crashes with **ERROR #132** inside `d3d9.dll`. The fix is one line in `dxvk.conf`: `d3d9.textureMemory = 0`. **The tool adds it for you** every time you press Install / update. It keeps your other dxvk.conf lines and saves the old file once as `dxvk.conf.pfui-backup`.
 
-## How to use
+## How to use the DLLs tab
 
 1. **Download** the zip from the [latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) and unzip it anywhere.
 2. **Close the game** completely.
-3. Double-click **`Octo Installer.bat`**. The window opens.
+3. Double-click **`Octo Installer.bat`** and open the **DLLs** tab.
 4. Check the **game folder** is right (the folder with `WoW.exe` in it). If it isn't, press **Browse** and pick it.
 5. **Tick** the DLLs you want. The top list, **For our addons**, is ticked to start with; the **Optional extras** under it are up to you.
 6. Press **Install / update**. When it says *Done*, start the game from **OctoLauncher** as usual, or with the **Play OctoWoW** desktop shortcut (never `WoW.exe` itself).
@@ -62,7 +90,7 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 **To update later**, get the newest Octo DLL Installer and run it again: DLLs you don't have are installed, older ones are brought up to the pinned version, and ones already on it (or newer) are left alone.
 **Check for updates** only tells you what would change. It changes nothing. **Right-click** a DLL to open its page.
 
-![After a check: what's newest and what would change](images/check.png)
+![The DLLs tab after Check for updates](images/dlls.png)
 
 ## For our addons (ticked to start with, except WeirdUtils)
 
