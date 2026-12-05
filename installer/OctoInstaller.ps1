@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.3.1"
+$VERSION = "2.4.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -56,7 +56,7 @@ $DLLS = @(
   # dll\ducielperf.dll, and the DLLs it replaces leave dlls.txt (Replaces).
   @{ Name = "DucielPerf"; Repo = "Hapto/DucielPerf"; Api = $OCTOGIT; Site = "octowow.st/git/"; File = "dll\ducielperf.dll"; Ours = $true; Tag = "v0.9.67"
      Sha256 = "B937B5CB046B262D83BCB4C5A59C057ABC0D1F1C66DCBE119B729583355F13C7"
-     Replaces = @("weirdutils.dll", "weirdutils_octo.dll", "weirdutils_noperf.dll", "dll\weirdutils.dll", "worldmarkers.dll", "dll\worldmarkers.dll", "transmogfix.dll", "interact.dll", "dll\interact.dll")
+     Replaces = @("weirdutils.dll", "weirdutils_octo.dll", "weirdutils_noperf.dll", "dll\weirdutils.dll", "worldmarkers.dll", "dll\worldmarkers.dll", "transmogfix.dll", "interact.dll", "dll\interact.dll", "perf_boost.dll")
      Used = "BigWigs (goes hand in hand with it), pfUI Octo"
      About = "Goes hand in hand with BigWigs: it draws BigWigs' danger areas on the ground (fire, cones, bombs) - without it BigWigs draws nothing. Also crash fixes and a faster game, and it takes over WeirdUtils, world markers, the transmog fix and Interact (those leave dlls.txt)." },
   @{ Name = "ClassicAPI"; Repo = "brues-code/ClassicAPI"; File = "ClassicAPI.dll"; Ours = $true; Tag = "v1.23.9"
@@ -106,13 +106,6 @@ $DLLS = @(
   @{ Name = "TotemCircles"; Repo = "veber01/Octo-TotemCircles"; Api = $OCTOGIT; Site = "octowow.st/git/"; File = "TotemCircles.dll"; Addon = "TotemCircles"; From = "veber01, octowow.st"; Tag = "v0.5"
      Sha256 = "5F8E9965D1B0E0847B7D2F31C1F08B22BF1E891DF000B86AAC818B74B8A0E42D"
      About = "For shamans: shows your totems' ranges as circles on the ground. Comes with the TotemCircles addon." },
-  @{ Name = "PerfBoost"; Url = "https://github.com/RetroCro/TurtleWoW-Mods/raw/5ce2e1b43eb07d17a8d25a7ba5f610aa666c006a/Archive/DLL%20BACKUP/perf_boost.dll"; Tag = "(archived copy)"; File = "perf_boost.dll"
-     Sha256 = "7019E2F31C4F56CAA616F1B4B2587C56FF276F2C27C9F35535E2578EAFBD4DBE"
-     Addon = "PerfBoostSettings"; AddonZip = "https://github.com/RetroCro/TurtleWoW-Mods/raw/5ce2e1b43eb07d17a8d25a7ba5f610aa666c006a/Archive/DLL%20BACKUP/perfboostsettings.zip"; From = "avitasia (archive)"
-     AddonSha256 = "9A0E0D74E8C638589ECF7A50B83E37FBE069FF95B41083DED34E30F4E6B2E3BA"
-     Page = "https://github.com/RetroCro/TurtleWoW-Mods"
-     Warn = "An old archived copy (its own page is gone), never tried on OctoWoW."
-     About = "More FPS: draws far-away players, creatures and spell effects less, with city and combat settings. Comes with PerfBoostSettings." },
   @{ Name = "WoWTranslate"; Repo = "jhinzuo2/wow-translate"; File = "WoWTranslate.dll"; Addon = "WoWTranslate"; From = "jhinzuo2, GitHub"; Tag = "v1.5"
      Sha256 = "81449935B0532A8AAC9FD642E4E4B1DC499732ED042D34545383044E7C0D17EA"
      # (curl's dated copy of the certificate list, not the one that changes)

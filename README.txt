@@ -84,8 +84,6 @@ OPTIONAL EXTRAS (from the Vanilla Addon Index's DLL list, unticked)
   LockPort      warlock summoning with Auto Summon (+ the LockPort addon)
   OctoBus       zeppelin and boat timers: ZepSense.dll + the OctoBus addon
   TotemCircles  totem ranges as circles on the ground (+ its addon)
-  PerfBoost     more FPS by drawing far-away things less (+ PerfBoostSettings).
-                An old archived copy, never tried on OctoWoW.
   WoWTranslate  chat translation Chinese / Japanese / Korean / Russian <-> English
                 through Google Translate (+ its addon and cacert.pem)
   WowPresence   your character and zone in Discord (+ WowPresence.exe). Needs your
@@ -117,7 +115,7 @@ PINNED VERSIONS
     ClassicAPI v1.23.9          SuperWoW tag "Release" (2.2)   nampower v5.0.0
     UnitXP_SP3 v90              WeirdUtils v0.7.1 (noperf)     AuctionQueryThrottle v1.2.0
     Interact v1.0.4             LockPort commit 9227c16        OctoBus (ZepSense) 1.3.1
-    TotemCircles v0.5           PerfBoost archive 5ce2e1b      WoWTranslate v1.5
+    TotemCircles v0.5           WoWTranslate v1.5
     WowPresence v1.3            VanillaFixes v1.5.3
     DmorphHelper: the copy inside your DmorphOcto (nothing downloaded).
   Moving a pin (for whoever looks after this tool): test the new release in

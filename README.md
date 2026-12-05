@@ -74,7 +74,9 @@ The DLLs only load when the game starts **through VanillaFixes**. Starting `WoW.
 - **Without the launcher**, or an old install: run this tool once. It puts VanillaFixes in if it's missing and makes a **Play OctoWoW** shortcut on your desktop. Always start the game with that shortcut, or by double-clicking `VanillaFixes.exe` in the game folder.
 - You don't need to drag `WoW.exe` onto VanillaFixes: it finds `WoW.exe` in its own folder by itself. Dragging is only needed if your game's exe has a different name.
 
-## Best FPS: your PC and Windows (2.3.0)
+## Best FPS: your PC and Windows (2.3.0, 2.4.0)
+
+- **2.4.0:** PerfBoost is no longer offered (an old archived copy nobody tried on OctoWoW). DucielPerf, in the list our addons use, is the speed DLL; installing it also takes `perf_boost.dll` out of `dlls.txt` (the file stays).
 
 - **PC report for pfUI Octo:** each time the tool opens it reads your graphics card, driver, screen, power and Windows' gaming settings (it only reads) and writes them to a small data addon, `Interface\AddOns\OctoPC`. pfUI Octo's **Settings > Performance > Best FPS for your PC** uses it to say what slows your game down and what to set. `install-linux.sh` writes the same on Linux.
 - **Set up Windows** button (bottom right): turns Game Mode on, Game Bar background recording off, puts `WoW.exe` and `VanillaFixes.exe` on your fast graphics card, and sets the power mode to Best performance (only when plugged in). It shows what it would change and asks first. It only changes your own user's settings, with no admin rights. Press it again later to **put Windows back** exactly as it was.
@@ -118,7 +120,6 @@ From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'
 | [LockPort](https://octowow.st/git/OEVG/LockPort) | Warlock summoning with Auto Summon, with the LockPort addon |
 | [OctoBus](https://octowow.st/git/OEVG/Octobus) | Zeppelin and boat timers: [ZepSense.dll](https://github.com/Phridgey/OctoBus) and the OctoBus addon |
 | [TotemCircles](https://octowow.st/git/veber01/Octo-TotemCircles) | Totem ranges as circles on the ground, with its addon |
-| [PerfBoost](https://github.com/RetroCro/TurtleWoW-Mods) | More FPS by drawing far-away things less, with PerfBoostSettings. An old archived copy, never tried on OctoWoW |
 | [WoWTranslate](https://github.com/jhinzuo2/wow-translate) | Chat translation (Chinese, Japanese, Korean, Russian and English) through Google Translate, with its addon and `cacert.pem` |
 | [WowPresence](https://octowow.st/git/Dusk/WowPresence) | Your character and zone in Discord, with `WowPresence.exe`. Needs your own Discord Application ID in `WowPresence\discord_application_id` |
 
@@ -150,7 +151,6 @@ The tool never takes "the newest release". Each DLL is pinned to **one release t
 | LockPort | commit `9227c16` (no releases) |
 | OctoBus | ZepSense 1.3.1; the addon at commit `c3455b3` |
 | TotemCircles | v0.5 |
-| PerfBoost | archive commit `5ce2e1b` (DLL and PerfBoostSettings zip) |
 | WoWTranslate | v1.5; `cacert.pem` = curl's dated copy of 5 Nov 2026 |
 | WowPresence | v1.3 (also `WowPresence.exe`) |
 | VanillaFixes | v1.5.3 (`VanillaFixes.exe`, `VfPatcher.dll`) |
@@ -251,4 +251,4 @@ Right-click **`Octo Installer.bat`** > **Run as administrator**, or right-click 
 
 ---
 
-The DLLs and addons belong to their authors; this tool only downloads them from their own pages (PerfBoost, whose page is gone, from an archive copy).
+The DLLs and addons belong to their authors; this tool only downloads them from their own pages.

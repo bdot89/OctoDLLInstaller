@@ -91,7 +91,7 @@ add DucielPerf ducielperf.dll release Hapto/DucielPerf "$OCTOGIT" "" "" 1 "BigWi
   "" "https://octowow.st/git/Hapto/DucielPerf" v0.9.67
 pin b937b5cb046b262d83bcb4c5a59c057abc0d1f1c66dcbe119b729583355f13c7
 subdir dll
-replaces weirdutils.dll weirdutils_octo.dll weirdutils_noperf.dll 'dll\weirdutils.dll' worldmarkers.dll 'dll\worldmarkers.dll' transmogfix.dll interact.dll 'dll\interact.dll'
+replaces weirdutils.dll weirdutils_octo.dll weirdutils_noperf.dll 'dll\weirdutils.dll' worldmarkers.dll 'dll\worldmarkers.dll' transmogfix.dll interact.dll 'dll\interact.dll' perf_boost.dll
 add ClassicAPI ClassicAPI.dll release brues-code/ClassicAPI "" "" "" 1 \
   "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoArenaFrames, KillShot, UpsiAuras" \
   "Newer game functions for add-ons: auras, casts, items, loot, the combat log." "" "https://github.com/brues-code/ClassicAPI" v1.23.9
@@ -131,11 +131,6 @@ pin 8e68dfbb64cf95fabf255b7c36679e4487db5336461fb9a1b966014df918d932
 add TotemCircles TotemCircles.dll release veber01/Octo-TotemCircles "$OCTOGIT" TotemCircles "" 0 "" \
   "For shamans: your totems' ranges as circles on the ground (+ its addon)." "" "https://octowow.st/git/veber01/Octo-TotemCircles" v0.5
 pin 5f8e9965d1b0e0847b7d2f31c1f08b22bf1e891df000b86aac818b74b8a0e42d
-add PerfBoost perf_boost.dll url "https://github.com/RetroCro/TurtleWoW-Mods/raw/5ce2e1b43eb07d17a8d25a7ba5f610aa666c006a/Archive/DLL%20BACKUP/perf_boost.dll" "" \
-  PerfBoostSettings "https://github.com/RetroCro/TurtleWoW-Mods/raw/5ce2e1b43eb07d17a8d25a7ba5f610aa666c006a/Archive/DLL%20BACKUP/perfboostsettings.zip" 0 "" \
-  "More FPS: draws far-away players, creatures and effects less (+ PerfBoostSettings)." \
-  "An old archived copy (its own page is gone), never tried on OctoWoW." "https://github.com/RetroCro/TurtleWoW-Mods" "(archived copy)"
-pin 7019e2f31c4f56caa616f1b4b2587c56ff276f2c27c9f35535e2578eafbd4dbe 9a0e0d74e8c638589ecf7a50b83e37fbe069ff95b41083ded34e30f4e6b2e3ba
 add WoWTranslate WoWTranslate.dll release jhinzuo2/wow-translate "" WoWTranslate "" 0 "" \
   "Translates chat Chinese / Japanese / Korean / Russian <-> English through Google Translate (+ its addon)." "" "https://github.com/jhinzuo2/wow-translate" v1.5
 pin 81449935b0532a8aac9fd642e4e4b1dc499732ed042d34545383044e7c0d17ea
