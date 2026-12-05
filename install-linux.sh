@@ -26,7 +26,7 @@
 # installer too (and the other way round).
 
 set -u
-VERSION="1.5.0"
+VERSION="1.5.1"
 UA="Octo-Installer"
 OCTOGIT="https://octowow.st/git/api/v1/repos/"
 GHAPI="https://api.github.com/repos/"
@@ -608,6 +608,28 @@ for ((i = 0; i < N; i++)); do
   [ -n "$hit" ] || continue
   if [ $CHECK = 1 ]; then say info "${D_NAME[i]} replaces$hit: would be taken out of dlls.txt."
   else LINES=("${out[@]+"${out[@]}"}"); LISTCHANGED=1; say good "${D_NAME[i]} replaces$hit: taken out of dlls.txt (the files stay in the folder)."; fi
+done
+# (5 Dec 2026, Rag: "dll\ducielperf.dll ??? dafuq" - ducielperf.dll AND dll\ducielperf.dll in dlls.txt, so it loaded
+# twice) a DLL we keep in a sub-folder is listed once: another line with the same file name (a copy put in by hand)
+# goes, once our own line is there. The sub-folder line is the one DucielPerf's own install guide gives.
+for ((i = 0; i < N; i++)); do
+  [ -n "${D_DIR[i]}" ] || continue
+  own=$(lower "$(dll_line "$i")"); leaf=$(lower "${D_FILE[i]}"); has=0
+  for l in "${LINES[@]+"${LINES[@]}"}"; do
+    [ "$(lower "$(printf '%s' "$l" | tr -d '[:space:]' | tr '/' '\\')")" = "$own" ] && has=1
+  done
+  [ $has = 1 ] || continue
+  out=(); hit=""
+  for l in "${LINES[@]+"${LINES[@]}"}"; do
+    k=$(lower "$(printf '%s' "$l" | tr -d '[:space:]' | tr '/' '\\')"); k=${k#.\\}
+    if [ -n "$k" ] && [ "$k" != "$own" ] && [ "${k##*\\}" = "$leaf" ]; then hit="$hit ${l//[[:space:]]/}"; else out+=("$l"); fi
+  done
+  [ -n "$hit" ] || continue
+  hit=${hit# }
+  if [ $CHECK = 1 ]; then say info "${D_NAME[i]} is in dlls.txt twice ($hit and $(dll_line "$i")): the extra line would be taken out."
+  else LINES=("${out[@]+"${out[@]}"}"); LISTCHANGED=1
+    say good "${D_NAME[i]} was in dlls.txt twice ($hit and $(dll_line "$i")), so it loaded twice: the extra line is taken out (the file stays; $(dll_line "$i") is the one that loads, as its install guide says)."
+  fi
 done
 # the full weirdutils.dll never loads beside the noperf build (WeirdUtils found by name: DucielPerf is first in the list)
 WU=-1; for ((i = 0; i < N; i++)); do [ "${D_NAME[i]}" = WeirdUtils ] && WU=$i; done

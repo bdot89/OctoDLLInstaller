@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.4.1"
+$VERSION = "2.4.2"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -370,8 +370,12 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
   $label = ("{0} {1}" -f $name, $tag).Trim()
   if (-not $inside) { & $say ("{0}: the download has no {1} - left as it is." -f $label, $file) "warn"; return "skipped" }
   if (-not (Test-Dll $got)) { & $say ("{0}: the download is not a DLL - left as it is." -f $label) "warn"; return "skipped" }
-  # (1.5.0) the exact file that was tested, or nothing
-  if (-not (Test-Pin $got $d.Sha256)) {
+  # (1.5.0) the exact file that was tested, or nothing. (2.5.0) Your own DLLs (Own) have no pin: you picked the
+  # link. Their SHA-256 is shown when it changes and kept in OctoInstaller-dlls.json.
+  $script:gotSha = Get-Sha $got
+  if ($d.Own) {
+    if ($d.Sha256 -ne $script:gotSha) { & $say ("{0}: your link, SHA-256 {1}{2}." -f $label, $script:gotSha, $(if ($d.Sha256) { " (a new file since last time)" } else { "" })) "dim" }
+  } elseif (-not (Test-Pin $got $d.Sha256)) {
     $script:refused++; & $say ("{0}: REFUSED - the download is not the tested file (SHA-256 {1}, expected {2}). Left as it is." -f $label, (Get-Sha $got), $d.Sha256) "bad"
     return "skipped"
   }
@@ -551,6 +555,30 @@ function New-DllList([string]$game) {
 # VanillaFixes asks you to confirm whenever the list of DLLs changes. OctoLauncher writes dlls.txt.cache
 # (each DLL's full path, one a line) after it changes dlls.txt, so it does not ask about its own changes;
 # this does the same after ours.
+# A DLL we keep in a sub-folder (File = "dll\ducielperf.dll") listed again under another path ("ducielperf.dll", a copy
+# put in by hand): those extra lines. Picked or not, once its own line is in dlls.txt. Returns @{ Found = @(@{ Name; Extra; Own }); Lines = the list without them }.
+# (An object, not an array: PowerShell would unroll an array of lists.)
+function Remove-DoubleLines($picked, $lines) {
+  $found = New-Object System.Collections.ArrayList
+  $drop = @{}
+  foreach ($d in @($picked | Where-Object { $_.File -and $_.File -match '\\' })) {
+    $own = $d.File.ToLower()
+    $leaf = $own -replace '^.*\\', ''
+    # (only when its own line is there: never leave the DLL with no line at all)
+    if (@($lines | Where-Object { ($_.Trim() -replace '/', '\').ToLower() -eq $own }).Count -eq 0) { continue }
+    foreach ($l in $lines) {
+      $t = ($l.Trim() -replace '/', '\').ToLower() -replace '^\.\\', ''
+      if ($t -and $t -ne $own -and ($t -replace '^.*\\', '') -eq $leaf -and -not $drop.ContainsKey($l)) {
+        $drop[$l] = $true
+        [void]$found.Add(@{ Name = $d.Name; Extra = $l.Trim(); Own = $d.File })
+      }
+    }
+  }
+  $keep = New-Object System.Collections.ArrayList
+  foreach ($l in $lines) { if (-not $drop.ContainsKey($l)) { [void]$keep.Add($l) } }
+  return New-Object PSObject -Property @{ Found = $found; Lines = $keep }
+}
+
 function Write-DllCache([string]$game) {
   $names = @(Get-Content (Join-Path $game "dlls.txt") | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })
   $cache = Join-Path $game "dlls.txt.cache"
@@ -927,12 +955,22 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
     if (@(Install-VanillaFixes $game $temp $check $say)[-1] -eq $true) { $changed++ }
     try { if (@(Set-DxvkConf $game $check $say)[-1] -eq $true) { $changed++ } }
     catch { & $say ("Could not change dxvk.conf: {0}" -f $_.Exception.Message) "dim" }
+    $ownChanged = $false
     foreach ($d in $picked) {
       if ($d.Helper) { [void]$later.Add($d); continue }
       & $say ("Getting {0}..." -f $d.Name) "dim"
+      # (2.5.0) your own DLL: where its link points now (the newest release, the file, the zip)
+      if ($d.Own) {
+        try { Resolve-OwnDll $d } catch { & $say ("{0}: skipped - {1}" -f $d.Name, (Get-WebWhy $_ $d)) "warn"; continue }
+      }
+      $script:gotSha = ""
       $r = @(Install-One $d $game $lines $temp $stamp $check $say)
       if ($r.Count -gt 0 -and $r[$r.Count - 1] -eq "changed") { $changed++ }
+      if ($d.Own -and -not $check -and $script:gotSha -and $r[-1] -ne "skipped") {
+        $d.Sha256, $d.Installed, $ownChanged = $script:gotSha, $d.Tag, $true
+      }
     }
+    if ($ownChanged) { try { Save-OwnDlls $game } catch { } }
     # (DucielPerf) the DLLs a picked one replaces leave dlls.txt (the files stay, so putting a line back undoes it)
     foreach ($d in @($picked | Where-Object { $_.Replaces })) {
       $gone = @($d.Replaces | ForEach-Object { $_.ToLower() })
@@ -944,6 +982,18 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
       $lines = $keep
       $script:listChanged = $true
       & $say ("{0} replaces {1}: taken out of dlls.txt (the files stay in the folder)." -f $d.Name, ($hit -join ", ")) "good"
+    }
+    # (5 Dec 2026, Rag on Discord: "dll\ducielperf.dll ??? dafuq" - his dlls.txt had ducielperf.dll AND
+    # dll\ducielperf.dll, so DucielPerf loaded twice) a DLL we keep in a sub-folder is listed once: another line with
+    # the same file name (a copy put in the game folder by hand) leaves dlls.txt. The sub-folder line is the one
+    # DucielPerf's own install guide gives.
+    $twice = Remove-DoubleLines $DLLS $lines
+    if ($twice.Found.Count -gt 0) {
+      foreach ($t in $twice.Found) {
+        if ($check) { & $say ("{0} is in dlls.txt twice ({1} and {2}): the {1} line would be taken out." -f $t.Name, $t.Extra, $t.Own) "info" }
+        else { & $say ("{0} was in dlls.txt twice ({1} and {2}), so it loaded twice: the {1} line is taken out (the file stays; {2} is the one that loads, as its install guide says)." -f $t.Name, $t.Extra, $t.Own) "good" }
+      }
+      if (-not $check) { $lines = $twice.Lines; $script:listChanged = $true }
     }
     # the full weirdutils.dll never loads beside the noperf build
     if (@($picked | Where-Object { $_.Name -eq "WeirdUtils" }).Count -gt 0 -and @($picked | Where-Object { $_.Name -eq "DucielPerf" }).Count -eq 0) {
@@ -1277,6 +1327,166 @@ function Set-StartupCheck([bool]$on, [string]$game) {
   $s.Save()
 }
 
+# ------------------------------------------------------------------ your own DLLs from a link (2.5.0)
+# (5 Dec 2026, user: "make it possible to add links for your own dlls") Paste a link on the DLLs tab: a DLL's page
+# (GitHub, Codeberg, octowow.st/git - its newest release, or the one in a .../releases/tag/<tag> link), a link to the
+# .dll itself, or to a .zip holding it. It is tried once (it must download and be a real DLL), then listed first in
+# the extras, ticked, and installed like the others (old copy in DLL-backups, line in dlls.txt). Kept per game folder
+# in <game>\OctoInstaller-dlls.json. No SHA-256 pin - you picked the link - but the file's SHA-256 is shown whenever
+# it changes. Windows only for now (install-linux.sh has no own links).
+$OWNFILE = "OctoInstaller-dlls.json"
+$OWNKEEP = @("Name", "File", "Link", "Type", "Kind", "Host", "Prefix", "Owner", "Repo", "FixedTag", "Page", "From", "Sha256", "Installed", "Added")
+# DLLs Windows or VanillaFixes load by their own name - never a dlls.txt line
+$OWNNOT = @("d3d8.dll", "d3d9.dll", "d3d11.dll", "dxgi.dll", "ddraw.dll", "dinput8.dll", "dsound.dll", "version.dll", "winmm.dll", "wininet.dll", "vfpatcher.dll")
+$script:own = New-Object System.Collections.ArrayList
+
+function Read-OwnDlls([string]$game) {
+  $list = New-Object System.Collections.ArrayList
+  $f = Join-Path $game $OWNFILE
+  if (-not (Test-Path $f)) { return ,$list }
+  $raw = [IO.File]::ReadAllText($f)
+  if (-not $raw.Trim()) { return ,$list }
+  foreach ($o in (ConvertFrom-Json $raw)) {
+    $h = @{ Own = $true }
+    foreach ($p in $o.PSObject.Properties) { $h[$p.Name] = $p.Value }
+    if ($h.File -and $h.Name) { [void]$list.Add($h) }
+  }
+  return ,$list
+}
+function Save-OwnDlls([string]$game, $list = $script:own) {
+  $out = @(foreach ($d in $list) { $h = [ordered]@{}; foreach ($k in $OWNKEEP) { $h[$k] = [string]$d[$k] }; [pscustomobject]$h })
+  $json = ConvertTo-Json -InputObject @($out) -Depth 3
+  [IO.File]::WriteAllText((Join-Path $game $OWNFILE), $json, (New-Object Text.UTF8Encoding($false)))
+}
+
+# the release's download: the DLL we had (by name), else a .dll (the one named like the repository first), else a .zip
+function Select-ReleaseAsset($rel, [string]$file, [string]$repo) {
+  $assets = @($rel.assets | Where-Object { $_ })
+  if ($file) { $a = @($assets | Where-Object { $_.name -ieq $file }); if ($a.Count) { return $a[0] } }
+  $key = ($repo -replace '[^A-Za-z0-9]', '').ToLower()
+  $dlls = @($assets | Where-Object { $_.name -like "*.dll" })
+  if ($dlls.Count) {
+    $m = @($dlls | Where-Object { $key -and (($_.name -replace '[^A-Za-z0-9]', '').ToLower().Contains($key) -or $key.Contains(([IO.Path]::GetFileNameWithoutExtension($_.name) -replace '[^A-Za-z0-9]', '').ToLower())) })
+    if ($m.Count) { return $m[0] }
+    return $dlls[0]
+  }
+  $zips = @($assets | Where-Object { $_.name -like "*.zip" -and $_.name -notmatch '(?i)symbol|pdb|source|src|linux|mac' })
+  if ($zips.Count) { return $zips[0] }
+  return $null
+}
+# where an own DLL's link points now: sets Url (a .dll) or Archive (a .zip), and Tag
+function Resolve-OwnDll($d) {
+  $d.Url = $null; $d.Archive = $null
+  if ($d.Type -eq "file") { $d.Url = $d.Link; $d.Tag = "(your link)"; return }
+  if ($d.Type -eq "zip") { $d.Archive = $d.Link; $d.Tag = "(your link)"; return }
+  $api = Get-RepoApi $d
+  try {
+    if ($d.FixedTag) { $rel = Invoke-RestMethod -Uri ($api + "/releases/tags/" + [Uri]::EscapeDataString($d.FixedTag)) -Headers $headers -TimeoutSec 30 }
+    else { $rel = Invoke-RestMethod -Uri ($api + "/releases/latest") -Headers $headers -TimeoutSec 30 }
+  } catch {
+    $code = 0
+    try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+    if ($code -eq 404) { throw ("{0} has no release{1} to download (or the link is wrong / private). Paste a link to the .dll file itself, or a .zip with it, instead." -f $d.Page, $(if ($d.FixedTag) { " called " + $d.FixedTag } else { "" })) }
+    throw
+  }
+  $pick = Select-ReleaseAsset $rel $d.File $d.Repo
+  if (-not $pick) { throw ("its release {0} has no .dll or .zip to download. Paste a link to the .dll file itself instead." -f $rel.tag_name) }
+  $d.Tag = [string]$rel.tag_name
+  if ($pick.name -like "*.zip") { $d.Archive = $pick.browser_download_url } else { $d.Url = $pick.browser_download_url }
+}
+# the DLL in an unpacked zip: the one we had (by name), else the one named like the hint, else the biggest
+function Find-ZipDll([string]$dir, [string]$file, [string]$hint) {
+  $all = @(Get-ChildItem -Path $dir -Recurse -File -Filter "*.dll")
+  if ($all.Count -eq 0) { return $null }
+  if ($file) { $m = @($all | Where-Object { $_.Name -ieq $file }); if ($m.Count) { return $m[0] } }
+  $key = ($hint -replace '[^A-Za-z0-9]', '').ToLower()
+  if ($key) {
+    $m = @($all | Where-Object { ($_.BaseName -replace '[^A-Za-z0-9]', '').ToLower() -eq $key })
+    if (-not $m.Count) { $m = @($all | Where-Object { $k = ($_.BaseName -replace '[^A-Za-z0-9]', '').ToLower(); $k -and ($k.Contains($key) -or $key.Contains($k)) }) }
+    if ($m.Count) { return $m[0] }
+  }
+  return ($all | Sort-Object Length -Descending | Select-Object -First 1)
+}
+
+# a pasted link -> a new entry in your own list (tried first: it must download and be a DLL). Throws in plain words.
+function Add-OwnDll([string]$game, [string]$link, $say) {
+  if (-not (Test-GameDir $game)) { throw "Pick your game folder first - the one with WoW.exe in it." }
+  $t = $link.Trim()
+  if (-not $t) { throw "Paste a link first: the DLL's page (GitHub, Codeberg, octowow.st/git), the .dll file itself, or a .zip with it." }
+  if ($t -notmatch '^[a-z]+://') { $t = $(if ($t -match '^[\w.-]+/[\w.-]+$') { "https://github.com/" + $t } else { "https://" + $t }) }
+  $u = $null
+  if (-not [Uri]::TryCreate($t, [UriKind]::Absolute, [ref]$u)) { throw "That isn't a link. Copy the address of the DLL's page, or of the .dll file." }
+  if ($u.Scheme -ne "https") { throw "Only https:// links, please (a plain http:// download can be changed on the way)." }
+  $src = $null
+  try { $src = ConvertTo-Source $t } catch { }
+  $rec = @{ Own = $true; Link = $t; Type = "release"; Sha256 = ""; Installed = ""; Added = (Get-Date).ToString("yyyy-MM-dd") }
+  $path = [Uri]::UnescapeDataString($u.AbsolutePath)
+  if ($path -match '(?i)\.dll$') { $rec.Type = "file"; $rec.File = [IO.Path]::GetFileName($path) }
+  elseif ($path -match '(?i)\.zip$') { $rec.Type = "zip" }
+  elseif (-not $src) { throw "That link doesn't point at a DLL. Paste the DLL's page (like https://github.com/someone/SomeDll), the .dll file itself, or a .zip with it." }
+  if ($src) { foreach ($k in @("Kind", "Host", "Prefix", "Owner", "Repo", "Page")) { $rec[$k] = $src[$k] } }
+  else { $rec.Page = $t; $rec.Host = $u.Host -replace '^www\.', '' }
+  if ($rec.Type -eq "release") {
+    $segs = @($u.AbsolutePath.Trim('/') -split '/' | ForEach-Object { [Uri]::UnescapeDataString($_) })
+    $i = [Array]::IndexOf($segs, "releases")
+    if ($i -ge 0 -and $i + 2 -lt $segs.Count -and $segs[$i + 1] -eq "tag") { $rec.FixedTag = $segs[$i + 2] }
+  }
+  $rec.From = $(if ($rec.Owner) { "you: {0}, {1}" -f $rec.Owner, $rec.Host } else { "you: " + $rec.Host })
+
+  # try it: download it once and look inside
+  & $say ("Trying {0} ..." -f $t) "dim"
+  $temp = Join-Path $game ("DLL-download-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+  New-Item -ItemType Directory -Path $temp | Out-Null
+  try {
+    try { Resolve-OwnDll $rec } catch { throw (Get-WebWhy $_ $rec) }
+    if ($rec.Url) {
+      if (-not $rec.File) { $rec.File = [IO.Path]::GetFileName([Uri]::UnescapeDataString(([Uri]$rec.Url).AbsolutePath)) }
+      $got = Join-Path $temp "probe.dll"
+      try { Invoke-WebRequest -Uri $rec.Url -OutFile $got -Headers $headers -UseBasicParsing -TimeoutSec 120 } catch { throw ("couldn't download it - " + (Get-WebWhy $_ $rec)) }
+    } else {
+      try { $pkg = @(Get-Zip $rec.Archive (Join-Path $temp "zip"))[-1] } catch { throw ("couldn't download or unpack the .zip - " + (Get-WebWhy $_ $rec)) }
+      $hint = $(if ($rec.Repo) { $rec.Repo } else { [IO.Path]::GetFileNameWithoutExtension($path) })
+      $f = Find-ZipDll $pkg "" $hint
+      if (-not $f) { throw "there is no .dll in that .zip." }
+      $others = @(Get-ChildItem -Path $pkg -Recurse -File -Filter "*.dll" | Where-Object { $_.FullName -ne $f.FullName } | ForEach-Object { $_.Name })
+      if ($others.Count) { & $say ("  The .zip has more DLLs: {0} is used ({1} left out). Want another? Paste a link to that .dll itself." -f $f.Name, ($others -join ", ")) "warn" }
+      $rec.File = $f.Name
+      $got = $f.FullName
+    }
+    if ($rec.File -notmatch '(?i)^[^\\/:*?"<>|]+\.dll$') { throw "the download isn't named like a DLL (" + $rec.File + ")." }
+    if (-not (Test-Dll $got)) { throw "the download is not a DLL (is the link the download itself, not a web page?)." }
+    if ($OWNNOT -contains $rec.File.ToLower()) { throw ("{0} is loaded by Windows or VanillaFixes by its own name - it never goes in dlls.txt, so this tool doesn't handle it. Put it in the game folder yourself." -f $rec.File) }
+    $ours = @($DLLS | Where-Object { $_.File -and (Split-Path $_.File -Leaf) -ieq $rec.File })
+    if ($ours.Count) { throw ("{0} is in the list already ({1}) - tick it there." -f $rec.File, $ours[0].Name) }
+    $mine = @($script:own | Where-Object { $_.File -ieq $rec.File })
+    if ($mine.Count) { throw ("{0} is in your own list already (from {1}). Remove that one first (right-click it)." -f $rec.File, $mine[0].Link) }
+    $rec.Name = [IO.Path]::GetFileNameWithoutExtension($rec.File)
+    & $say ("  Found {0} {1} (SHA-256 {2})." -f $rec.File, $rec.Tag, (Get-Sha $got)) "dim"
+  } finally {
+    Remove-Item -Recurse -Force $temp -ErrorAction SilentlyContinue
+  }
+  $rec.Url = $null; $rec.Archive = $null
+  [void]$script:own.Add($rec)
+  Save-OwnDlls $game
+  return $rec
+}
+# out of your list; $unlist = also out of dlls.txt (the file stays, so the game simply stops loading it)
+function Remove-OwnDll([string]$game, $rec, [bool]$unlist, $say) {
+  $script:own.Remove($rec)
+  Save-OwnDlls $game
+  if (-not $unlist) { & $say ("{0}: taken off your list (still in dlls.txt, so the game still loads it)." -f $rec.Name) "good"; return }
+  $list = Join-Path $game "dlls.txt"
+  if (-not (Test-Path $list)) { return }
+  $all = [IO.File]::ReadAllLines($list)
+  $keep = @($all | Where-Object { $_.Trim() -ine $rec.File })
+  if ($keep.Count -ne $all.Count) {
+    if (-not (Test-Path "$list.pfui-backup")) { Copy-Item $list "$list.pfui-backup" }
+    [IO.File]::WriteAllLines($list, [string[]]$keep)
+    try { Write-DllCache $game } catch { }
+  }
+  & $say ("{0}: taken off your list and out of dlls.txt - the game no longer loads it ({1} stays in the game folder)." -f $rec.Name, $rec.File) "good"
+}
+
 # (2.3.0) -PcReport: write Interface\AddOns\OctoPC for pfUI Octo and stop (no window)
 if ($PcReport) {
   $g = $(if (Test-GameDir $GameDir) { $GameDir } else { Find-GameDir })
@@ -1429,13 +1639,62 @@ Label ("Close the game, tick the DLLs you want (the ones our addons need are tic
 $oursHead = Label "For our addons" 22 0 150 22 $green $bold
 $oursHint = Label "pfUI Octo, OctoBG and the rest use these - ticked to start with (WeirdUtils is optional)." 172 0 ($W - 150) 22 $dim
 $moreHead = Label "Optional extras" 22 0 150 22 $accent $bold
-$moreHint = Label "DmorphOcto's helper, then the Vanilla Addon Index's DLL list. Tick only what you want. Right-click: its page." 172 0 ($W - 150) 22 $dim
+$moreHint = Label "Your own DLLs (blue, add one below), DmorphOcto's helper, the Vanilla Addon Index's list. Right-click: its page." 172 0 ($W - 150) 22 $dim
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $openItem = $menu.Items.Add("Open its page")
 $openItem.Add_Click({
   $it = $menu.Tag
   if ($it -and $it.Tag) { $p = Get-Page $it.Tag; if ($p) { try { Start-Process $p } catch { } } }
 })
+# (2.5.0) your own DLLs: off your list again
+$dropItem = $menu.Items.Add("Remove from my list...")
+$dropItem.Add_Click({
+  $it = $menu.Tag
+  if (-not $it -or -not $it.Tag -or -not $it.Tag.Own) { return }
+  $d = $it.Tag
+  $g = $dirBox.Text.Trim()
+  if (-not (Test-GameDir $g)) { return }
+  $q = ("Remove {0} from your own DLLs?`n`nYes: and take {1} out of dlls.txt, so the game stops loading it (the file stays in the game folder).`nNo: off this list only - the game keeps loading it.`nCancel: keep it." -f $d.Name, $d.File)
+  $r = [Windows.Forms.MessageBox]::Show($form, $q, "Your own DLL", "YesNoCancel", "Question")
+  if ($r -eq "Cancel") { return }
+  try { Remove-OwnDll $g $d ($r -eq "Yes") ${function:Say} } catch { Say ("Not done: " + $_.Exception.Message) "bad" }
+  Refresh-State
+})
+function New-DllItem($d, $v) {
+  $item = New-Object Windows.Forms.ListViewItem($d.Name)
+  $item.UseItemStyleForSubItems = $false
+  [void]$item.SubItems.Add("")
+  if ($d.Ours) { $s = $item.SubItems.Add($d.Used); $s.ForeColor = $(if ($d.Optional) { $dim } else { $green }) }
+  else { $s = $item.SubItems.Add($d.From); $s.ForeColor = $dim }
+  $about = $d.About
+  if ($d.Own) { $about = "Your own link: " + $d.Link }
+  $s = $item.SubItems.Add($(if ($d.Warn) { "(!) " + $d.Warn + " " + $about } else { $about }))
+  if ($d.Warn) { $s.ForeColor = $gold }
+  $tip = $about
+  if ($d.Warn) { $tip = "Careful: " + $d.Warn + "`n" + $tip }
+  if ($d.Used) { $tip += "`nUsed by: " + $d.Used }
+  if ($d.Tag -and -not $d.Own) { $tip += "`nInstalls: " + $d.Tag + " (the tested file, checked by its SHA-256)" }
+  if ($d.Own) {
+    $tip += $(if ($d.Type -eq "release") { "`nInstalls: " + $(if ($d.FixedTag) { "release " + $d.FixedTag } else { "its newest release, each time" }) } else { "`nInstalls: what the link holds, each time" })
+    $tip += "`nNot checked by us - you added this link." + $(if ($d.Installed) { " Last put in: " + $d.Installed + "." } else { "" })
+    $tip += "`nRight-click: open its page, or remove it from your list."
+    $item.ForeColor = $accent
+    $item.SubItems[2].ForeColor = $accent
+  } else {
+    $tip += "`nRight-click: open its page."
+  }
+  $item.ToolTipText = $tip
+  # (2.4.1, user: DucielPerf "make sure this is a prio") the priority DLL stands out: bold, gold, PRIORITY in front
+  if ($d.Prio) {
+    $item.Font = New-Object Drawing.Font($v.Font, [Drawing.FontStyle]::Bold)
+    $item.ForeColor = $gold
+    $item.SubItems[3].Text = "PRIORITY - " + $item.SubItems[3].Text
+    $item.SubItems[3].ForeColor = $gold
+  }
+  $item.Checked = [bool](($d.Ours -and -not $d.Optional) -or $d.Own)
+  $item.Tag = $d
+  return $item
+}
 function New-List($third, [int]$thirdW, $entries) {
   $v = New-Object Windows.Forms.ListView
   $v.Location = New-Object Drawing.Point(22, 0)
@@ -1452,35 +1711,17 @@ function New-List($third, [int]$thirdW, $entries) {
   [void]$v.Columns.Add("You have", 165)
   [void]$v.Columns.Add($third, $thirdW)
   [void]$v.Columns.Add("What it does", ($W - 22 - 170 - 165 - $thirdW))
-  foreach ($d in $entries) {
-    $item = New-Object Windows.Forms.ListViewItem($d.Name)
-    $item.UseItemStyleForSubItems = $false
-    [void]$item.SubItems.Add("")
-    if ($d.Ours) { $s = $item.SubItems.Add($d.Used); $s.ForeColor = $(if ($d.Optional) { $dim } else { $green }) }
-    else { $s = $item.SubItems.Add($d.From); $s.ForeColor = $dim }
-    $s = $item.SubItems.Add($(if ($d.Warn) { "(!) " + $d.Warn + " " + $d.About } else { $d.About }))
-    if ($d.Warn) { $s.ForeColor = $gold }
-    $tip = $d.About
-    if ($d.Warn) { $tip = "Careful: " + $d.Warn + "`n" + $tip }
-    if ($d.Used) { $tip += "`nUsed by: " + $d.Used }
-    if ($d.Tag) { $tip += "`nInstalls: " + $d.Tag + " (the tested file, checked by its SHA-256)" }
-    $item.ToolTipText = $tip + "`nRight-click: open its page."
-    # (2.4.1, user: DucielPerf "make sure this is a prio") the priority DLL stands out: bold, gold, PRIORITY in front
-    if ($d.Prio) {
-      $item.Font = New-Object Drawing.Font($v.Font, [Drawing.FontStyle]::Bold)
-      $item.ForeColor = $gold
-      $item.SubItems[3].Text = "PRIORITY - " + $item.SubItems[3].Text
-      $item.SubItems[3].ForeColor = $gold
-    }
-    $item.Checked = [bool]($d.Ours -and -not $d.Optional)
-    $item.Tag = $d
-    [void]$v.Items.Add($item)
-  }
+  foreach ($d in $entries) { [void]$v.Items.Add((New-DllItem $d $v)) }
   $v.Add_MouseUp({
     param($s, $e)
     if ($e.Button -ne [Windows.Forms.MouseButtons]::Right) { return }
     $hit = $s.HitTest($e.Location)
-    if ($hit.Item) { $menu.Tag = $hit.Item; $openItem.Text = "Open " + $hit.Item.Tag.Name + "'s page"; $menu.Show($s, $e.Location) }
+    if ($hit.Item) {
+      $menu.Tag = $hit.Item
+      $openItem.Text = "Open " + $hit.Item.Tag.Name + "'s page"
+      $dropItem.Visible = [bool]$hit.Item.Tag.Own
+      $menu.Show($s, $e.Location)
+    }
   })
   $script:into.Controls.Add($v)
   return $v
@@ -1488,6 +1729,19 @@ function New-List($third, [int]$thirdW, $entries) {
 $viewOurs = New-List "Used by" 220 @($DLLS | Where-Object { $_.Ours })
 $viewMore = New-List "From" 150 @($DLLS | Where-Object { -not $_.Ours })
 $views = @($viewOurs, $viewMore)
+
+# (2.5.0) your own DLL from a link: listed first in the extras, ticked
+$ownHead = Label "Your own DLL" 22 0 150 22 $accent $bold
+$dllBox = New-Object Windows.Forms.TextBox
+$dllBox.Location = New-Object Drawing.Point(172, 0)
+$dllBox.Size = New-Object Drawing.Size(($W - 150 - 178), 28)
+$dllBox.BackColor = $panel
+$dllBox.ForeColor = $fg
+$dllBox.BorderStyle = "FixedSingle"
+$dllBox.Font = New-Object Drawing.Font("Segoe UI", 11)
+$pageDll.Controls.Add($dllBox)
+$dllAdd = Button "Add DLL" (22 + $W - 170) 0 170 $accent
+$dllAdd.Height = 30
 
 $oursBtn = Button "Tick ours only" 22 0 150 $dim
 $none = Button "Untick all" 180 0 110 $dim
@@ -1595,6 +1849,7 @@ function Set-Layout([int]$moreRows, [int]$logH) {
   $viewOurs.Top = $y; $viewOurs.Height = Get-ListHeight $viewOurs $viewOurs.Items.Count; $y += $viewOurs.Height + 12
   $moreHead.Top = $y; $moreHint.Top = $y; $y += 24
   $viewMore.Top = $y; $viewMore.Height = Get-ListHeight $viewMore $moreRows; $y += $viewMore.Height + 8
+  $ownHead.Top = $y + 4; $dllBox.Top = $y + 1; $dllAdd.Top = $y; $y += 38
   foreach ($b in @($oursBtn, $none, $checkBtn, $install)) { $b.Top = $y }
   $pageH = $y + 36
   $pageDll.Height = $pageH
@@ -1608,20 +1863,27 @@ function Set-Layout([int]$moreRows, [int]$logH) {
   $footer.Top = $y + 4; $avBtn.Top = $y; $winBtn.Top = $y; $y += 44
   return $y
 }
-$need = Set-Layout $viewMore.Items.Count 92
-$edge = $form.Height - $form.ClientSize.Height
-$room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height - $edge - 8
-if ($need -gt $room) { $need = Set-Layout ([Math]::Max(3, $viewMore.Items.Count - [Math]::Ceiling(($need - $room) / 20))) 92 }
-if ($need -gt $room) { $need = Set-Layout 3 60 }
-if ($need -gt $room) { $form.AutoScroll = $true; $form.AutoScrollMinSize = New-Object Drawing.Size(0, $need); $need = $room }
-$form.ClientSize = New-Object Drawing.Size((22 + $W + 22), $need)
+# (2.5.0) again whenever your own DLLs change the extras list's rows
+function Fit-Window {
+  $need = Set-Layout $viewMore.Items.Count 92
+  $edge = $form.Height - $form.ClientSize.Height
+  $room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height - $edge - 8
+  if ($need -gt $room) { $need = Set-Layout ([Math]::Max(3, $viewMore.Items.Count - [Math]::Ceiling(($need - $room) / 20))) 92 }
+  if ($need -gt $room) { $need = Set-Layout 3 60 }
+  if ($need -gt $room) { $form.AutoScroll = $true; $form.AutoScrollMinSize = New-Object Drawing.Size(0, $need); $need = $room }
+  $form.ClientSize = New-Object Drawing.Size((22 + $W + 22), $need)
+}
+Fit-Window
 
 # a grey hint in the empty link box
 try {
   Add-Type -Namespace Octo -Name Cue -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);
 '@
-  $form.Add_Load({ [void][Octo.Cue]::SendMessage($urlBox.Handle, 0x1501, [IntPtr]1, "https://github.com/someone/SomeAddon") })
+  $form.Add_Load({
+    [void][Octo.Cue]::SendMessage($urlBox.Handle, 0x1501, [IntPtr]1, "https://github.com/someone/SomeAddon")
+    [void][Octo.Cue]::SendMessage($dllBox.Handle, 0x1501, [IntPtr]1, "Paste a link: the DLL's page (GitHub, Codeberg, octowow.st), its .dll or a .zip")
+  })
 } catch { }
 
 $AVHELP = @"
@@ -1728,6 +1990,7 @@ function Refresh-State {
     $dirState.Text = "Press Browse and pick your OctoWoW folder (the one with WoW.exe in it)."
     $dirState.ForeColor = $gold
   }
+  Show-OwnDlls
   foreach ($v in $views) {
     foreach ($it in $v.Items) {
       $have = Get-Have $it.Tag $g
@@ -1739,6 +2002,39 @@ function Refresh-State {
   }
   Show-Addons
 }
+
+# (2.5.0) your own DLLs: first rows of the extras, read from the game folder (ticks kept through a refresh)
+function Show-OwnDlls {
+  $g = $dirBox.Text.Trim()
+  $ticked = @{}
+  $old = @($viewMore.Items | Where-Object { $_.Tag.Own })
+  foreach ($it in $old) { $ticked[$it.Tag.File.ToLower()] = $it.Checked; $viewMore.Items.Remove($it) }
+  $script:own = $(if (Test-GameDir $g) { try { Read-OwnDlls $g } catch { Say ("Couldn't read " + $OWNFILE + ": " + $_.Exception.Message) "bad"; New-Object System.Collections.ArrayList } } else { New-Object System.Collections.ArrayList })
+  $i = 0
+  foreach ($d in $script:own) {
+    $it = New-DllItem $d $viewMore
+    $k = $d.File.ToLower()
+    if ($ticked.ContainsKey($k)) { $it.Checked = $ticked[$k] }
+    $viewMore.Items.Insert($i, $it) | Out-Null
+    $i++
+  }
+  if ($old.Count -ne $script:own.Count) { Fit-Window }
+}
+function Add-FromDllBox {
+  $g = $dirBox.Text.Trim()
+  if (-not (Test-GameDir $g)) { Say "Pick your game folder first - the one with WoW.exe in it." "warn"; return }
+  Set-Busy $true
+  try {
+    $rec = Add-OwnDll $g $dllBox.Text ${function:Say}
+    $dllBox.Text = ""
+    Refresh-State
+    Say ("{0} is on your list (first in the extras, ticked). Press Install / update to put it in the game." -f $rec.Name) "good"
+  } catch {
+    Say ("Not added: " + $_.Exception.Message) "bad"
+  } finally { Set-Busy $false }
+}
+$dllAdd.Add_Click({ Add-FromDllBox })
+$dllBox.Add_KeyDown({ param($s, $e) if ($e.KeyCode -eq "Return") { $e.SuppressKeyPress = $true; Add-FromDllBox } })
 
 $browse.Add_Click({
   $dlg = New-Object Windows.Forms.FolderBrowserDialog
@@ -1753,7 +2049,7 @@ $oursBtn.Add_Click({
 })
 $none.Add_Click({ foreach ($v in $views) { foreach ($it in $v.Items) { $it.Checked = $false } } })
 
-$busyList = @($install, $checkBtn, $browse, $oursBtn, $none, $avBtn, $winBtn, $addBtn, $addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll, $tabAdd, $tabDll)
+$busyList = @($install, $checkBtn, $browse, $dllAdd,$oursBtn, $none, $avBtn, $winBtn, $addBtn, $addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll, $tabAdd, $tabDll)
 function Set-Busy([bool]$on) {
   foreach ($b in $busyList) { $b.Enabled = -not $on }
   $form.Cursor = $(if ($on) { [Windows.Forms.Cursors]::WaitCursor } else { [Windows.Forms.Cursors]::Default })
