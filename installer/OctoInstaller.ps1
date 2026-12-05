@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.5.0"
+$VERSION = "2.5.1"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -139,7 +139,12 @@ function Get-BuildDate([string]$path) {
     return ([DateTime]'1970-01-01').AddSeconds($ts)
   } catch { return $null }
 }
-function Test-GameDir([string]$dir) { return ($dir -and (Test-Path (Join-Path $dir "WoW.exe"))) }
+# (5 Dec 2026, downVote: "Cannot find drive. A drive with the name 'D' does not exist" - the installer didn't start)
+# Join-Path in Windows PowerShell 5.1 throws on a drive letter that isn't there; a plain .NET path join never does.
+function Test-GameDir([string]$dir) {
+  if (-not $dir) { return $false }
+  try { return [IO.File]::Exists([IO.Path]::Combine($dir, "WoW.exe")) } catch { return $false }
+}
 # (1.5.0) the file is the one that was tested: its SHA-256 is the pinned one. No pin = refused too.
 function Test-Pin([string]$path, [string]$want) {
   if (-not $want -or -not (Test-Path $path)) { return $false }
@@ -203,9 +208,18 @@ function Find-GameDir {
     $parent = [IO.Path]::GetDirectoryName($dir)
     if ($parent -eq $dir) { $dir = $null } else { $dir = $parent }
   }
-  foreach ($d in @("C:\Games\OctoWoW", "D:\Games\OctoWoW", "C:\OctoWoW", "D:\OctoWoW",
-                   (Join-Path ${env:ProgramFiles(x86)} "OctoWoW"), (Join-Path $env:ProgramFiles "OctoWoW"),
-                   (Join-Path $env:USERPROFILE "Games\OctoWoW"), (Join-Path $env:USERPROFILE "Desktop\OctoWoW"))) {
+  # usual places, on every drive this PC really has (C:, D:, F: ...), then the user's own folders
+  $places = New-Object System.Collections.ArrayList
+  $roots = @()
+  try { $roots = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq "Fixed" -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName }) } catch { }
+  if ($roots.Count -eq 0) { $roots = @("C:\") }
+  foreach ($r in $roots) {
+    foreach ($sub in @("Games\OctoWoW", "OctoWoW", "Program Files (x86)\OctoWoW", "Program Files\OctoWoW")) { [void]$places.Add([IO.Path]::Combine($r, $sub)) }
+  }
+  foreach ($base in @($env:USERPROFILE)) {
+    if ($base) { foreach ($sub in @("Games\OctoWoW", "Desktop\OctoWoW", "Downloads\OctoWoW")) { [void]$places.Add([IO.Path]::Combine($base, $sub)) } }
+  }
+  foreach ($d in $places) {
     if (Test-GameDir $d) { return $d }
   }
   return ""
