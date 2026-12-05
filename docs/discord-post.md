@@ -1,4 +1,4 @@
-🐙 **Octo Installer v2.2.0** – every addon and DLL for OctoWoW in one window
+🐙 **Octo Installer v2.2.1** – every addon and DLL for OctoWoW in one window
 
 Paste a link, tick a box, press Install. It keeps them up to date. **No launcher needed.**
 
@@ -16,7 +16,7 @@ Paste a link, tick a box, press Install. It keeps them up to date. **No launcher
 🎮 Fresh install? It also sets up VanillaFixes + a **Play OctoWoW** desktop shortcut
 
 **⬇️ How easy**
-1️⃣ Get `OctoDLLInstaller-v2.2.0.zip` from <https://github.com/bdot89/OctoDLLInstaller/releases/latest> (not "Source code") and unzip it
+1️⃣ Get `OctoInstaller-v2.2.1.zip` from <https://github.com/bdot89/OctoInstaller/releases/latest> (not "Source code") and unzip it
 2️⃣ Double-click **Octo Installer.bat**
 3️⃣ Tick what you want → **Install** → play (`/reload` loads new addons)
 

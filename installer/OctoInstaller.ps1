@@ -1,4 +1,4 @@
-﻿# Octo DLL Installer (9 Nov 2026) - an install / update tool for the client DLLs,
+﻿# Octo Installer (9 Nov 2026) - an install / update tool for the client DLLs,
 # for players without pfUI Octo. User: "a file that opens a UI on your
 # computer. Here you can select in a tick box which DLLs you want. Then press a
 # button to install them the same way ours does. It should be really easy to
@@ -24,8 +24,8 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$headers = @{ "User-Agent" = "Octo-DLL-Installer" }
-$VERSION = "2.2.0"
+$headers = @{ "User-Agent" = "Octo-Installer" }
+$VERSION = "2.2.1"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -187,7 +187,10 @@ function Test-AddonFile([string]$rel) {
 }
 
 # the game folder: last used, above this folder, or a usual place
-$memo = Join-Path $env:APPDATA "OctoDLLInstaller.txt"
+$memo = Join-Path $env:APPDATA "OctoInstaller.txt"
+# (2.2.1, renamed to Octo Installer) the folder remembered under the old name carries over
+$oldMemo = Join-Path $env:APPDATA ("Octo" + "DLLInstaller.txt")
+if (-not (Test-Path $memo) -and (Test-Path $oldMemo)) { try { Move-Item $oldMemo $memo } catch { } }
 function Find-GameDir {
   if (Test-Path $memo) {
     $m = (Get-Content $memo -ErrorAction SilentlyContinue | Select-Object -First 1)
@@ -535,7 +538,7 @@ function Install-VanillaFixes([string]$game, [string]$temp, [bool]$check, $say) 
 $LAUNCHERDLLS = @("VanillaHelpers.dll", "nampower.dll", "UnitXP_SP3.dll", "VanillaMultiMonitorFix.dll", "transmogfix.dll", "ClassicAPI.dll")
 function New-DllList([string]$game) {
   $lines = New-Object System.Collections.ArrayList
-  [void]$lines.Add("# DLLs VanillaFixes loads (made by the Octo DLL Installer; OctoLauncher adds its own mods here too)")
+  [void]$lines.Add("# DLLs VanillaFixes loads (made by the Octo Installer; OctoLauncher adds its own mods here too)")
   foreach ($f in $LAUNCHERDLLS) { if (Test-Path (Join-Path $game $f)) { [void]$lines.Add($f) } }
   return ,$lines
 }
@@ -616,7 +619,7 @@ function Set-DxvkConf([string]$game, [bool]$check, $say) {
   }
   if ($right) { return $false }
   if (-not $found) {
-    [void]$lines.Add("# (Octo DLL Installer) keep every texture mapped: stops the white textures + error #132 crash")
+    [void]$lines.Add("# (Octo Installer) keep every texture mapped: stops the white textures + error #132 crash")
     [void]$lines.Add($DXVKFIX)
   }
   if ($check) { & $say "dxvk.conf: would get $DXVKFIX (stops the white textures + #132 crash)." "info"; return $false }
@@ -703,7 +706,7 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
   try { $made = @(New-PlayShortcut $game $check $say)[-1] -eq $true } catch { & $say ("Could not make the desktop shortcut: {0}" -f $_.Exception.Message) "dim" }
   # (1.5.0) a refused download is not the antivirus: say what it is
   if ($script:refused -gt 0) {
-    return ("Not finished: {0} download(s) REFUSED (in red above) - not the files that were tested, so they were not put in. The author's release has changed since this version of the tool: get the newest Octo DLL Installer, or tell us on the OctoWoW Discord." -f $script:refused)
+    return ("Not finished: {0} download(s) REFUSED (in red above) - not the files that were tested, so they were not put in. The author's release has changed since this version of the tool: get the newest Octo Installer, or tell us on the OctoWoW Discord." -f $script:refused)
   }
   if ($check) { return "Check done - nothing was changed." }
   $gone = @(Test-Removed $game @($picked | ForEach-Object { $_.File }) $say)[-1]

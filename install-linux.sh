@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Octo DLL Installer for Linux (1.4.0, 20 Nov 2026) - the same install / update
+# Octo Installer for Linux (1.4.0, 20 Nov 2026) - the same install / update
 # tool as "Install or update DLLs.bat", for OctoWoW run under Wine, Proton or
 # Lutris. Needs only bash, curl and unzip. Iso on the OctoWoW Discord: "I can't
 # run it on linux. And we have a lot of ppl on octo that runs linux".
 #
-# It does what installer/OctoDLLInstaller.ps1 does: one pinned release from
+# It does what installer/OctoInstaller.ps1 does: one pinned release from
 # each author's page (1.5.0: its tag and the DLL's SHA-256 are written below,
 # checked with sha256sum - a file with another hash is refused), copied only when it
 # differs (the old one kept in <game>/DLL-backups), never over a newer build
@@ -27,7 +27,7 @@
 
 set -u
 VERSION="1.5.0"
-UA="Octo-DLL-Installer"
+UA="Octo-Installer"
 OCTOGIT="https://octowow.st/git/api/v1/repos/"
 GHAPI="https://api.github.com/repos/"
 
@@ -69,7 +69,7 @@ done
 # installer's; our five = pfUI Octo's tools/install_dlls.ps1). A file whose hash
 # differs is refused in red and never copied; a DLL with no pin is refused too.
 # To move a pin: test the new release in game, then change its tag (or commit
-# link) and hash here and in installer/OctoDLLInstaller.ps1, in one commit:
+# link) and hash here and in installer/OctoInstaller.ps1, in one commit:
 #   sha256sum <the dll>        (Windows: Get-FileHash <the dll> -Algorithm SHA256)
 N=0
 add() { # name file kind source api addon addonzip ours used about warn page tag
@@ -230,10 +230,13 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-say info "${C_BOLD}Octo DLL Installer${C_OFF}${C_INFO} v$VERSION for Linux - puts the OctoWoW client DLLs in, or brings the ones you have up to the tested versions (checked by SHA-256)."
+say info "${C_BOLD}Octo Installer${C_OFF}${C_INFO} v$VERSION for Linux - puts the OctoWoW client DLLs in, or brings the ones you have up to the tested versions (checked by SHA-256)."
 
 # ------------------------------------------------------------------ the game folder
-MEMO="${XDG_CONFIG_HOME:-$HOME/.config}/octo-dll-installer/gamedir"
+MEMO="${XDG_CONFIG_HOME:-$HOME/.config}/octo-installer/gamedir"
+# (2.2.1, renamed to Octo Installer) the folder remembered under the old name
+OLDMEMO="${XDG_CONFIG_HOME:-$HOME/.config}/octo-dll-installer/gamedir"
+[ ! -f "$MEMO" ] && [ -f "$OLDMEMO" ] && MEMO=$OLDMEMO
 find_game() {
   local d m
   if [ -f "$MEMO" ]; then m=$(head -n 1 "$MEMO"); is_game "$m" && { printf '%s' "$m"; return; }; fi
@@ -571,7 +574,7 @@ install_helper() { # index
 # ------------------------------------------------------------------ the run
 if [ $FRESH = 1 ]; then
   # (a fresh install has no dlls.txt until the game was started once: made, with the launcher's DLLs that are there)
-  LINES=("# DLLs VanillaFixes loads (made by the Octo DLL Installer; OctoLauncher adds its own mods here too)")
+  LINES=("# DLLs VanillaFixes loads (made by the Octo Installer; OctoLauncher adds its own mods here too)")
   for f in VanillaHelpers.dll nampower.dll UnitXP_SP3.dll VanillaMultiMonitorFix.dll transmogfix.dll ClassicAPI.dll; do
     [ -f "$(ci_child "$GAME" "$f")" ] && LINES+=("$f")
   done
@@ -666,7 +669,7 @@ play_shortcut() {
     if [ $CHECK = 1 ]; then say info "\"Play OctoWoW\" launcher (starts the game through VanillaFixes): would be made."; return; fi
     {
       echo '#!/usr/bin/env bash'
-      echo '# Starts OctoWoW through VanillaFixes, so the DLLs in dlls.txt load (made by the Octo DLL Installer).'
+      echo '# Starts OctoWoW through VanillaFixes, so the DLLs in dlls.txt load (made by the Octo Installer).'
       echo 'cd "$(dirname "$0")" || exit 1'
       [ -n "$prefix" ] && printf 'export WINEPREFIX=%q\n' "$prefix"
       echo 'exec wine VanillaFixes.exe "$@"'
@@ -704,7 +707,7 @@ play_shortcut
 # (1.5.0) a refused download: say what it is
 if [ $REFUSED -gt 0 ]; then
   echo
-  say bad "Not finished: $REFUSED download(s) REFUSED (in red above) - not the files that were tested, so they were not put in. The author's release has changed since this version of the tool: get the newest Octo DLL Installer, or tell us on the OctoWoW Discord."
+  say bad "Not finished: $REFUSED download(s) REFUSED (in red above) - not the files that were tested, so they were not put in. The author's release has changed since this version of the tool: get the newest Octo Installer, or tell us on the OctoWoW Discord."
   exit 1
 fi
 if [ $CHECK = 1 ]; then echo; say info "Check done - nothing was changed."; exit 0; fi

@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/banner.png" alt="Octo Installer" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/bdot89/OctoDLLInstaller/releases/latest"><img src="https://img.shields.io/github/v/release/bdot89/OctoDLLInstaller?label=download&style=for-the-badge&color=50dc78" alt="Download"></a>
+  <a href="https://github.com/bdot89/OctoInstaller/releases/latest"><img src="https://img.shields.io/github/v/release/bdot89/OctoInstaller?label=download&style=for-the-badge&color=50dc78" alt="Download"></a>
   <img src="https://img.shields.io/badge/WoW-1.12.1%20%C2%B7%20OctoWoW-9a6bff?style=for-the-badge" alt="WoW 1.12.1 OctoWoW">
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux-33b3ff?style=for-the-badge" alt="Windows and Linux">
   <img src="https://img.shields.io/badge/price-free-33ffcc?style=for-the-badge" alt="Free">
@@ -22,7 +22,7 @@
 
 ## ⚡ How easy
 
-1. ⬇️ **Download** `OctoDLLInstaller-v….zip` from [the latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) (not "Source code") and unzip it anywhere
+1. ⬇️ **Download** `OctoInstaller-v….zip` from [the latest release](https://github.com/bdot89/OctoInstaller/releases/latest) (not "Source code") and unzip it anywhere
 2. 🖱️ Double-click **`Octo Installer.bat`**. It finds your game folder by itself
 3. ✅ **Addons** tab: tick what you want, or paste a link, and press **Install**
 4. 🔌 **DLLs** tab: close the game, press **Install / update**
@@ -80,14 +80,14 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 
 ## How to use the DLLs tab
 
-1. **Download** the zip from the [latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) and unzip it anywhere.
+1. **Download** the zip from the [latest release](https://github.com/bdot89/OctoInstaller/releases/latest) and unzip it anywhere.
 2. **Close the game** completely.
 3. Double-click **`Octo Installer.bat`** and open the **DLLs** tab.
 4. Check the **game folder** is right (the folder with `WoW.exe` in it). If it isn't, press **Browse** and pick it.
 5. **Tick** the DLLs you want. The top list, **For our addons**, is ticked to start with; the **Optional extras** under it are up to you.
 6. Press **Install / update**. When it says *Done*, start the game from **OctoLauncher** as usual, or with the **Play OctoWoW** desktop shortcut (never `WoW.exe` itself).
 
-**To update later**, get the newest Octo DLL Installer and run it again: DLLs you don't have are installed, older ones are brought up to the pinned version, and ones already on it (or newer) are left alone.
+**To update later**, get the newest Octo Installer and run it again: DLLs you don't have are installed, older ones are brought up to the pinned version, and ones already on it (or newer) are left alone.
 **Check for updates** only tells you what would change. It changes nothing. **Right-click** a DLL to open its page.
 
 ![The DLLs tab after Check for updates](images/dlls.png)
@@ -158,7 +158,7 @@ Our five are the same pins as pfUI Octo's own installer. Checked 25 Nov 2026.
 Get-FileHash .\nampower.dll -Algorithm SHA256
 ```
 
-(on Linux: `sha256sum nampower.dll`). Change the DLL's `Tag` and `Sha256` in `installer\OctoDLLInstaller.ps1` **and** its tag and `pin` line in `install-linux.sh`, in one commit, and release a new version of the tool.
+(on Linux: `sha256sum nampower.dll`). Change the DLL's `Tag` and `Sha256` in `installer\OctoInstaller.ps1` **and** its tag and `pin` line in `install-linux.sh`, in one commit, and release a new version of the tool.
 
 ## Safe by design
 
@@ -206,13 +206,13 @@ The window and the `.bat` are Windows-only. On Linux use **`install-linux.sh`** 
 Open a terminal and paste this, with your own game folder at the end (the folder with `WoW.exe` in it):
 
 ```
-bash <(curl -fsSL https://raw.githubusercontent.com/bdot89/OctoDLLInstaller/main/install-linux.sh) ~/Games/OctoWoW
+bash <(curl -fsSL https://raw.githubusercontent.com/bdot89/OctoInstaller/main/install-linux.sh) ~/Games/OctoWoW
 ```
 
 **Or from the release zip**
 
-1. Download the zip from the [latest release](https://github.com/bdot89/OctoDLLInstaller/releases/latest) and unzip it.
-2. Open a terminal in the unzipped `Octo DLL Installer` folder.
+1. Download the zip from the [latest release](https://github.com/bdot89/OctoInstaller/releases/latest) and unzip it.
+2. Open a terminal in the unzipped `Octo Installer` folder.
 3. Run `bash install-linux.sh ~/Games/OctoWoW` with your own game folder. Leave the folder out and it asks you for it (Tab completes the path).
 
 **Then**
@@ -242,7 +242,7 @@ The tool prints the right one of these for your setup when it's done.
 
 ## Nothing opens?
 
-Right-click **`Octo Installer.bat`** > **Run as administrator**, or right-click `installer\OctoDLLInstaller.ps1` > **Run with PowerShell**.
+Right-click **`Octo Installer.bat`** > **Run as administrator**, or right-click `installer\OctoInstaller.ps1` > **Run with PowerShell**.
 
 ---
 

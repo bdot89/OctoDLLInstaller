@@ -4,7 +4,7 @@ OCTO INSTALLER 2.0.0 - two tabs:
           Checked for updates each time you open it; old copies go to DLL-backups\AddOns.
   DLLs:   as below. WeirdUtils is now optional (unticked); DmorphHelper is in the extras.
 
-OCTO DLL INSTALLER
+OCTO INSTALLER
 ==================
 
 An install / update tool for the OctoWoW client DLLs: it puts in the ones you
@@ -124,7 +124,7 @@ PINNED VERSIONS
   game, then hash the file in PowerShell:
       Get-FileHash .\nampower.dll -Algorithm SHA256
   (Linux: sha256sum nampower.dll) and change its Tag and Sha256 in
-  installer\OctoDLLInstaller.ps1 AND its tag and pin line in install-linux.sh,
+  installer\OctoInstaller.ps1 AND its tag and pin line in install-linux.sh,
   in one commit, then release a new version of the tool.
 
 GOOD TO KNOW
@@ -190,4 +190,4 @@ UNDO
   dlls.txt.
 
 Nothing opens? Right-click "Octo Installer.bat" > Run as administrator, or run
-installer\OctoDLLInstaller.ps1 with PowerShell.
+installer\OctoInstaller.ps1 with PowerShell.
