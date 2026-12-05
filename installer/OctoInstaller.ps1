@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.5.1"
+$VERSION = "2.5.2"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -1356,6 +1356,7 @@ $script:own = New-Object System.Collections.ArrayList
 
 function Read-OwnDlls([string]$game) {
   $list = New-Object System.Collections.ArrayList
+  if (-not (Test-GameDir $game)) { return ,$list }
   $f = Join-Path $game $OWNFILE
   if (-not (Test-Path $f)) { return ,$list }
   $raw = [IO.File]::ReadAllText($f)
@@ -2136,13 +2137,17 @@ function Show-Addons {
       $it = New-Object Windows.Forms.ListViewItem($r.Name)
       $it.UseItemStyleForSubItems = $false
       $it.Font = $bold
-      $dst = Join-Path $g ("Interface\AddOns\" + $r.Folder)
-      $ver = if (Test-Path $dst) { Get-TocVersion (Join-Path $dst ($r.Folder + ".toc")) } else { "" }
+      # (2.5.2, downVote: "Cannot bind argument to parameter 'Path' because it is an empty string") no game folder
+      # found yet = empty $g: Join-Path/Test-Path refuse "", so the window never opened. Rows show "Not installed".
+      $there = [bool](Test-GameDir $g)
+      $dst = $(if ($there) { Join-Path $g ("Interface\AddOns\" + $r.Folder) } else { "" })
+      $there = [bool]($there -and (Test-Path $dst))
+      $ver = if ($there) { Get-TocVersion (Join-Path $dst ($r.Folder + ".toc")) } else { "" }
       [void]$it.SubItems.Add($ver)
       [void]$it.SubItems.Add("")
       $st = $it.SubItems.Add("")
-      if (Test-Path (Join-Path $dst ".git")) { $st.Text = "In OctoLauncher - tick it to take it over here"; $st.ForeColor = $dim }
-      elseif (Test-Path $dst) { $st.Text = "Installed - tick it to update it from here"; $st.ForeColor = $fg }
+      if ($there -and (Test-Path (Join-Path $dst ".git"))) { $st.Text = "In OctoLauncher - tick it to take it over here"; $st.ForeColor = $dim }
+      elseif ($there) { $st.Text = "Installed - tick it to update it from here"; $st.ForeColor = $fg }
       else { $st.Text = "Not installed - tick it to install"; $st.ForeColor = $accent }
       $s = $it.SubItems.Add($(if ($r.Std) { $r.Std + ": " } else { "ours: " }) + $r.About); $s.ForeColor = $green
       $it.ToolTipText = $r.Page + "`nTick it, then press Install / update ticked. Double-click: open its page."
