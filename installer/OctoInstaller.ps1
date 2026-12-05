@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.4.0"
+$VERSION = "2.4.1"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -54,11 +54,11 @@ $DLLS = @(
   # (5 Dec 2026, user: "this needs to be a prio DLL and explained it goes hand in hand with bigwigs") Hapto's DLL, the
   # one BigWigs draws its danger areas with. Its Install page: the file goes in <game>\dll\, the line is
   # dll\ducielperf.dll, and the DLLs it replaces leave dlls.txt (Replaces).
-  @{ Name = "DucielPerf"; Repo = "Hapto/DucielPerf"; Api = $OCTOGIT; Site = "octowow.st/git/"; File = "dll\ducielperf.dll"; Ours = $true; Tag = "v0.9.67"
+  @{ Name = "DucielPerf"; Repo = "Hapto/DucielPerf"; Api = $OCTOGIT; Site = "octowow.st/git/"; File = "dll\ducielperf.dll"; Ours = $true; Prio = $true; Tag = "v0.9.67"
      Sha256 = "B937B5CB046B262D83BCB4C5A59C057ABC0D1F1C66DCBE119B729583355F13C7"
      Replaces = @("weirdutils.dll", "weirdutils_octo.dll", "weirdutils_noperf.dll", "dll\weirdutils.dll", "worldmarkers.dll", "dll\worldmarkers.dll", "transmogfix.dll", "interact.dll", "dll\interact.dll", "perf_boost.dll")
      Used = "BigWigs (goes hand in hand with it), pfUI Octo"
-     About = "Goes hand in hand with BigWigs: it draws BigWigs' danger areas on the ground (fire, cones, bombs) - without it BigWigs draws nothing. Also crash fixes and a faster game, and it takes over WeirdUtils, world markers, the transmog fix and Interact (those leave dlls.txt)." },
+     About = "Goes hand in hand with BigWigs: it draws BigWigs' danger areas on the ground (fire, cones, bombs) - without it BigWigs draws nothing. And the speed DLL for OctoWoW: loading screens in about a second, no freezes when panels open, faster add-ons and nameplates, no memory clean-up stops in fights, crash fixes (pfUI Octo: Settings > Performance > DucielPerf). It takes over WeirdUtils, world markers, the transmog fix, Interact and PerfBoost (those leave dlls.txt)." },
   @{ Name = "ClassicAPI"; Repo = "brues-code/ClassicAPI"; File = "ClassicAPI.dll"; Ours = $true; Tag = "v1.23.9"
      Sha256 = "6E79A2862602CF9212319292EBFB9B6D555FB62ACD0F2EA5EE9F5ACC490AABC4"
      Used = "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoArenaFrames, KillShot, UpsiAuras"
@@ -1465,6 +1465,13 @@ function New-List($third, [int]$thirdW, $entries) {
     if ($d.Used) { $tip += "`nUsed by: " + $d.Used }
     if ($d.Tag) { $tip += "`nInstalls: " + $d.Tag + " (the tested file, checked by its SHA-256)" }
     $item.ToolTipText = $tip + "`nRight-click: open its page."
+    # (2.4.1, user: DucielPerf "make sure this is a prio") the priority DLL stands out: bold, gold, PRIORITY in front
+    if ($d.Prio) {
+      $item.Font = New-Object Drawing.Font($v.Font, [Drawing.FontStyle]::Bold)
+      $item.ForeColor = $gold
+      $item.SubItems[3].Text = "PRIORITY - " + $item.SubItems[3].Text
+      $item.SubItems[3].ForeColor = $gold
+    }
     $item.Checked = [bool]($d.Ours -and -not $d.Optional)
     $item.Tag = $d
     [void]$v.Items.Add($item)
