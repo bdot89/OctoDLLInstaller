@@ -75,11 +75,23 @@ N=0
 add() { # name file kind source api addon addonzip ours used about warn page tag
   D_NAME[N]=$1; D_FILE[N]=$2; D_KIND[N]=$3; D_SRC[N]=$4; D_API[N]=$5; D_ADDON[N]=$6; D_ADDONZIP[N]=$7
   D_OURS[N]=$8; D_USED[N]=$9; D_ABOUT[N]=${10}; D_WARN[N]=${11}; D_PAGE[N]=${12}; D_TAG[N]=${13}
-  D_SHA[N]=""; D_ADDONSHA[N]=""
+  D_SHA[N]=""; D_ADDONSHA[N]=""; D_DIR[N]=""; D_REPL[N]=""
   N=$((N + 1))
 }
+# (DucielPerf) the DLL lives in a sub-folder of the game (dlls.txt line "dll\name.dll"); and the dlls.txt lines it replaces
+subdir() { D_DIR[N - 1]=$1; }
+replaces() { D_REPL[N - 1]="$*"; }
+dll_line() { if [ -n "${D_DIR[$1]}" ]; then printf '%s\\%s' "${D_DIR[$1]}" "${D_FILE[$1]}"; else printf '%s' "${D_FILE[$1]}"; fi; }
+dll_path() { if [ -n "${D_DIR[$1]}" ]; then ci_path "$GAME" "${D_DIR[$1]}/${D_FILE[$1]}"; else ci_child "$GAME" "${D_FILE[$1]}"; fi; }
 pin() { D_SHA[N - 1]=$1; [ $# -gt 1 ] && D_ADDONSHA[N - 1]=$2; return 0; } # the DLL's sha256 [the AddonZip's, for a plain zip file]
 # ---- used by our addons ----
+# (5 Dec 2026) Hapto's DLL: BigWigs draws its danger areas with it; replaces WeirdUtils, world markers, transmogfix, Interact
+add DucielPerf ducielperf.dll release Hapto/DucielPerf "$OCTOGIT" "" "" 1 "BigWigs (goes hand in hand with it), pfUI Octo" \
+  "Goes hand in hand with BigWigs: draws its danger areas on the ground (without it BigWigs draws nothing). Also crash fixes and a faster game; takes over WeirdUtils, world markers, the transmog fix and Interact." \
+  "" "https://octowow.st/git/Hapto/DucielPerf" v0.9.67
+pin b937b5cb046b262d83bcb4c5a59c057abc0d1f1c66dcbe119b729583355f13c7
+subdir dll
+replaces weirdutils.dll weirdutils_octo.dll weirdutils_noperf.dll 'dll\weirdutils.dll' worldmarkers.dll 'dll\worldmarkers.dll' transmogfix.dll interact.dll 'dll\interact.dll'
 add ClassicAPI ClassicAPI.dll release brues-code/ClassicAPI "" "" "" 1 \
   "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoArenaFrames, KillShot, UpsiAuras" \
   "Newer game functions for add-ons: auras, casts, items, loot, the combat log." "" "https://github.com/brues-code/ClassicAPI" v1.23.9
@@ -264,7 +276,7 @@ ADDONS=$(ci_path "$GAME" Interface/AddOns)
 # what the game folder holds for one DLL, as a short line
 have() { # index
   local i=$1 t s ts list
-  t=$(ci_child "$GAME" "${D_FILE[i]}")
+  t=$(dll_path "$i")
   if [ "${D_KIND[i]}" = helper ] && [ ! -d "$(ci_child "$ADDONS" "${D_SRC[i]}")" ] && [ ! -f "$t" ]; then echo "needs ${D_SRC[i]}"; return; fi
   local addon=1
   [ -n "${D_ADDON[i]}" ] && { [ -f "$(ci_path "$ADDONS" "${D_ADDON[i]}/${D_ADDON[i]}.toc")" ] || addon=0; }
@@ -272,7 +284,7 @@ have() { # index
   ts=$(pe_date "$t")
   # (some builds carry a made-up date in their header, 1993 for WeirdUtils: not shown)
   if [ -n "$ts" ] && [ "$ts" -ge 1262304000 ]; then s="built $(day "$ts")"; else s="installed"; fi
-  if [ -f "$LIST" ] && ! listed "${D_FILE[i]}"; then s="$s (not in dlls.txt)"; fi
+  if [ -f "$LIST" ] && ! listed "$(dll_line "$i")"; then s="$s (not in dlls.txt)"; fi
   [ $addon = 0 ] && s="$s (no addon)"
   echo "$s"
 }
@@ -453,7 +465,7 @@ install_extras() { # index pkg -> 0 when something was (or would be) put in
 
 # ---- install / update one DLL
 install_one() { # index
-  local i=$1 name=${D_NAME[i]} file=${D_FILE[i]} got pkg="" tag="" bydate=1 inside api url zip u b t same label result=same
+  local line i=$1 name=${D_NAME[i]} file=${D_FILE[i]} got pkg="" tag="" bydate=1 inside api url zip u b t same label result=same
   got="$TMP/$file"
   case "${D_KIND[i]}" in
     url)
@@ -495,7 +507,7 @@ install_one() { # index
   # (1.5.0) the exact file that was tested, or nothing
   pinned "$got" "${D_SHA[i]}" || { refused "$label" "$got" "${D_SHA[i]:-(no pin)}"; return; }
 
-  t=$(ci_child "$GAME" "$file")
+  t=$(dll_path "$i"); line=$(dll_line "$i"); [ $CHECK = 1 ] || mkdir -p "$(dirname "$t")"
   same=0; [ -f "$t" ] && cmp -s "$got" "$t" && same=1
   local mine="" hd nd
   if [ $same = 0 ] && [ -f "$t" ]; then
@@ -512,8 +524,8 @@ install_one() { # index
     say good "$label: $([ $was = 1 ] && echo "updated (the old one is in DLL-backups)" || echo installed)."
     result=changed
   fi
-  if ! listed "$file"; then
-    if [ $CHECK = 1 ]; then say info "$file: would be added to dlls.txt."; else LINES+=("$file"); say good "$file: added to dlls.txt."; fi
+  if ! listed "$line"; then
+    if [ $CHECK = 1 ]; then say info "$line: would be added to dlls.txt."; else LINES+=("$line"); say good "$line: added to dlls.txt."; fi
     LISTCHANGED=1
   fi
   if [ -n "${D_ADDON[i]}" ]; then
@@ -587,8 +599,24 @@ for ((i = 0; i < N; i++)); do
   say dim "Getting ${D_NAME[i]}..."
   install_one "$i"
 done
-# the full weirdutils.dll never loads beside the noperf build
-if [ "${PICK[4]}" = 1 ]; then
+# (DucielPerf) the dlls.txt lines a picked DLL replaces go (the files stay, so putting a line back undoes it)
+DP_PICKED=0
+for ((i = 0; i < N; i++)); do
+  [ "${PICK[i]}" = 1 ] && [ -n "${D_REPL[i]}" ] || continue
+  [ "${D_NAME[i]}" = DucielPerf ] && DP_PICKED=1
+  out=(); hit=""
+  for l in "${LINES[@]+"${LINES[@]}"}"; do
+    k=$(lower "$(printf '%s' "$l" | tr -d '[:space:]')"); drop=0
+    for r in ${D_REPL[i]}; do [ "$k" = "$(lower "$r")" ] && drop=1; done
+    if [ $drop = 1 ]; then hit="$hit ${l//[[:space:]]/}"; else out+=("$l"); fi
+  done
+  [ -n "$hit" ] || continue
+  if [ $CHECK = 1 ]; then say info "${D_NAME[i]} replaces$hit: would be taken out of dlls.txt."
+  else LINES=("${out[@]+"${out[@]}"}"); LISTCHANGED=1; say good "${D_NAME[i]} replaces$hit: taken out of dlls.txt (the files stay in the folder)."; fi
+done
+# the full weirdutils.dll never loads beside the noperf build (WeirdUtils found by name: DucielPerf is first in the list)
+WU=-1; for ((i = 0; i < N; i++)); do [ "${D_NAME[i]}" = WeirdUtils ] && WU=$i; done
+if [ $WU -ge 0 ] && [ "${PICK[WU]}" = 1 ] && [ $DP_PICKED = 0 ]; then
   out=(); old=0
   for l in "${LINES[@]+"${LINES[@]}"}"; do
     case "$(lower "$(printf '%s' "$l" | tr -d '[:space:]')")" in weirdutils.dll|weirdutils_octo.dll) old=1 ;; *) out+=("$l") ;; esac
@@ -714,9 +742,54 @@ if [ $CHECK = 1 ]; then echo; say info "Check done - nothing was changed."; exit
 # anything that went in and is gone again
 gone=()
 for ((i = 0; i < N; i++)); do
-  [ "${PICK[i]}" = 1 ] && listed "${D_FILE[i]}" && [ ! -f "$(ci_child "$GAME" "${D_FILE[i]}")" ] && gone+=("${D_FILE[i]}")
+  [ "${PICK[i]}" = 1 ] && listed "$(dll_line "$i")" && [ ! -f "$(dll_path "$i")" ] && gone+=("$(dll_line "$i")")
 done
 for f in VanillaFixes.exe VfPatcher.dll; do [ -f "$(ci_child "$GAME" "$f")" ] || gone+=("$f"); done
+# (2.3.0) the PC report pfUI Octo reads (Settings > Performance > Best FPS for your PC): Interface/AddOns/OctoPC,
+# global OCTO_PC, the same fields as the Windows one where Linux has them. Only reads; changes nothing.
+luastr() { printf '"%s"' "$(printf '%s' "$1" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+pc_report() {
+  local dir out gpu maker drv vram osn kern cpu ram gm hz
+  dir=$(ci_path "$GAME" "Interface/AddOns")/OctoPC
+  mkdir -p "$dir" 2>/dev/null || return 1
+  osn=$( (. /etc/os-release 2>/dev/null; printf '%s' "${PRETTY_NAME:-Linux}") )
+  kern=$(uname -r 2>/dev/null)
+  cpu=$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | sed 's/.*: //')
+  ram=$(awk '/MemTotal/ { printf "%d", $2 / 1048576 + 0.5 }' /proc/meminfo 2>/dev/null)
+  gpu=""; drv=""; vram=0
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1)
+    drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n 1)
+    vram=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -dc '0-9')
+  fi
+  if [ -z "$gpu" ] && command -v glxinfo >/dev/null 2>&1; then
+    gpu=$(glxinfo -B 2>/dev/null | sed -n 's/.*OpenGL renderer string: //p' | head -n 1)
+    drv=$(glxinfo -B 2>/dev/null | sed -n 's/.*OpenGL version string: //p' | head -n 1)
+  fi
+  if [ -z "$gpu" ] && command -v lspci >/dev/null 2>&1; then
+    gpu=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -n 1 | sed 's/^[^:]*: [^:]*: //')
+  fi
+  case "$(lower "$gpu")" in
+    *nvidia*|*geforce*) maker=nvidia ;; *amd*|*radeon*) maker=amd ;; *intel*) maker=intel ;; *) maker=other ;;
+  esac
+  gm=false; command -v gamemoderun >/dev/null 2>&1 && gm=true
+  hz=""; command -v xrandr >/dev/null 2>&1 && hz=$(xrandr 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\*' | head -n 1 | cut -d. -f1)
+  out="-- Written by the Octo Installer (install-linux.sh) on $(date '+%Y-%m-%d %H:%M'). Read by pfUI Octo (Settings > Performance > Best FPS for your PC)."$'\n'
+  out+="OCTO_PC = {"$'\n'"  made = $(date +%s),"$'\n'"  by = \"Octo Installer install-linux.sh\","$'\n'"  os = \"Linux\","$'\n'
+  out+="  osname = $(luastr "$osn"),"$'\n'"  kernel = $(luastr "$kern"),"$'\n'
+  [ -n "$cpu" ] && out+="  cpu = $(luastr "$cpu"),"$'\n'"  threads = $(nproc 2>/dev/null || echo 0),"$'\n'
+  [ -n "$ram" ] && out+="  ram = $ram,"$'\n'
+  out+="  gpu = {"$'\n'
+  [ -n "$gpu" ] && out+="    { name = $(luastr "$gpu"), maker = \"$maker\", driver = $(luastr "$drv"), vram = ${vram:-0}, active = true },"$'\n'
+  out+="  },"$'\n'"  gamemodeinstalled = $gm,"$'\n'
+  [ -n "$hz" ] && out+="  hz = $hz,"$'\n'"  maxhz = $hz,"$'\n'
+  out+="  vf = $( [ -f "$(ci_child "$GAME" VanillaFixes.exe)" ] && echo true || echo false ),"$'\n'"}"
+  printf '%s\n' "## Interface: 11200" "## Title: |cff33ccffOcto|r PC check" \
+    "## Notes: Your graphics card and system, written by the Octo Installer for pfUI Octo's Settings > Performance. Only data." \
+    "## Author: Octo Installer" "OctoPC.lua" >"$dir/OctoPC.toc"
+  printf '%s\n' "$out" >"$dir/OctoPC.lua"
+}
+pc_report && say dim "PC report for pfUI Octo's Performance page written (Interface/AddOns/OctoPC)."
 mkdir -p "$(dirname "$MEMO")" 2>/dev/null && printf '%s\n' "$GAME" >"$MEMO"
 echo
 if [ ${#gone[@]} -gt 0 ]; then

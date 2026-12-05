@@ -74,6 +74,11 @@ The DLLs only load when the game starts **through VanillaFixes**. Starting `WoW.
 - **Without the launcher**, or an old install: run this tool once. It puts VanillaFixes in if it's missing and makes a **Play OctoWoW** shortcut on your desktop. Always start the game with that shortcut, or by double-clicking `VanillaFixes.exe` in the game folder.
 - You don't need to drag `WoW.exe` onto VanillaFixes: it finds `WoW.exe` in its own folder by itself. Dragging is only needed if your game's exe has a different name.
 
+## Best FPS: your PC and Windows (2.3.0)
+
+- **PC report for pfUI Octo:** each time the tool opens it reads your graphics card, driver, screen, power and Windows' gaming settings (it only reads) and writes them to a small data addon, `Interface\AddOns\OctoPC`. pfUI Octo's **Settings > Performance > Best FPS for your PC** uses it to say what slows your game down and what to set. `install-linux.sh` writes the same on Linux.
+- **Set up Windows** button (bottom right): turns Game Mode on, Game Bar background recording off, puts `WoW.exe` and `VanillaFixes.exe` on your fast graphics card, and sets the power mode to Best performance (only when plugged in). It shows what it would change and asks first. It only changes your own user's settings, with no admin rights. Press it again later to **put Windows back** exactly as it was.
+
 ## White textures, then error #132
 
 With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything white a few seconds after logging in, then crashes with **ERROR #132** inside `d3d9.dll`. The fix is one line in `dxvk.conf`: `d3d9.textureMemory = 0`. **The tool adds it for you** every time you press Install / update. It keeps your other dxvk.conf lines and saves the old file once as `dxvk.conf.pfui-backup`.

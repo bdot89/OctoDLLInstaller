@@ -20,12 +20,12 @@
 # its addon (copied into Interface\AddOns, the old one kept in
 # DLL-backups\AddOns) and files it needs beside the DLL. What the index lists
 # but this leaves out, and why, is in README.txt.
-param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]$SnapshotCheck, [switch]$Notify, [string]$Tab = "")
+param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]$SnapshotCheck, [switch]$Notify, [string]$Tab = "", [switch]$PcReport)
 
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.2.1"
+$VERSION = "2.3.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -51,6 +51,14 @@ $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 # VanillaFixes are also the files in the game here)
 $DLLS = @(
   # ---- used by our addons ----
+  # (5 Dec 2026, user: "this needs to be a prio DLL and explained it goes hand in hand with bigwigs") Hapto's DLL, the
+  # one BigWigs draws its danger areas with. Its Install page: the file goes in <game>\dll\, the line is
+  # dll\ducielperf.dll, and the DLLs it replaces leave dlls.txt (Replaces).
+  @{ Name = "DucielPerf"; Repo = "Hapto/DucielPerf"; Api = $OCTOGIT; Site = "octowow.st/git/"; File = "dll\ducielperf.dll"; Ours = $true; Tag = "v0.9.67"
+     Sha256 = "B937B5CB046B262D83BCB4C5A59C057ABC0D1F1C66DCBE119B729583355F13C7"
+     Replaces = @("weirdutils.dll", "weirdutils_octo.dll", "weirdutils_noperf.dll", "dll\weirdutils.dll", "worldmarkers.dll", "dll\worldmarkers.dll", "transmogfix.dll", "interact.dll", "dll\interact.dll")
+     Used = "BigWigs (goes hand in hand with it), pfUI Octo"
+     About = "Goes hand in hand with BigWigs: it draws BigWigs' danger areas on the ground (fire, cones, bombs) - without it BigWigs draws nothing. Also crash fixes and a faster game, and it takes over WeirdUtils, world markers, the transmog fix and Interact (those leave dlls.txt)." },
   @{ Name = "ClassicAPI"; Repo = "brues-code/ClassicAPI"; File = "ClassicAPI.dll"; Ours = $true; Tag = "v1.23.9"
      Sha256 = "6E79A2862602CF9212319292EBFB9B6D555FB62ACD0F2EA5EE9F5ACC490AABC4"
      Used = "pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoArenaFrames, KillShot, UpsiAuras"
@@ -321,7 +329,9 @@ function Install-Extras($d, [string]$from, [string]$game, [string]$temp, [string
 # install / update one DLL; $say writes a line to the log -> "changed" / "same" / "kept" / "skipped"
 function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [string]$temp, [string]$stamp, [bool]$check, $say) {
   $name, $file = $d.Name, $d.File
-  $got = Join-Path $temp $file
+  # (DucielPerf: File = dll\ducielperf.dll - the download is named by the leaf, the game folder gets the sub-folder)
+  $leaf = Split-Path $file -Leaf
+  $got = Join-Path $temp $leaf
   $pkg = $null         # the unpacked download, for an addon or files that come with the DLL
   $byVersion = $true   # the release's number is the DLL's (not for repository downloads / plain links)
   $inside = $true
@@ -334,7 +344,7 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
     $tag, $byVersion = $d.Tag, $false
     try { $pkg = @(Get-Zip $d.Archive (Join-Path $temp $name))[-1] }
     catch { & $say ("{0}: skipped - {1}" -f $name, (Get-Why $_)) "warn"; return "skipped" }
-    $inside = Get-ChildItem -Path $pkg -Recurse -Filter $file | Select-Object -First 1
+    $inside = Get-ChildItem -Path $pkg -Recurse -Filter $leaf | Select-Object -First 1
     if ($inside) { Copy-Item $inside.FullName $got -Force }
   } else {
     try {
@@ -347,7 +357,7 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
     }
     $tag = $rel.tag_name
     if ($tag -notmatch '\d' -and $rel.name) { $tag = ($rel.name -replace ("^" + $name + "\s*"), "") }
-    $asset = $rel.assets | Where-Object { $_.name -ieq $file } | Select-Object -First 1
+    $asset = $rel.assets | Where-Object { $_.name -ieq $leaf } | Select-Object -First 1
     $zip = $null
     if (-not $asset) { $zip = $rel.assets | Where-Object { $_.name -like "*.zip" -and $_.name -notlike "*Symbol*" } | Select-Object -First 1 }
     if (-not $asset -and -not $zip) { & $say ("{0} {1}: the release has no {2} - left as it is." -f $name, $tag, $file) "warn"; return "skipped" }
@@ -356,7 +366,7 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $got -Headers $headers -UseBasicParsing -TimeoutSec 120
       } else {
         $pkg = @(Get-Zip $zip.browser_download_url (Join-Path $temp $name))[-1]
-        $inside = Get-ChildItem -Path $pkg -Recurse -Filter $file | Select-Object -First 1
+        $inside = Get-ChildItem -Path $pkg -Recurse -Filter $leaf | Select-Object -First 1
         if ($inside) { Copy-Item $inside.FullName $got -Force }
       }
     } catch {
@@ -402,9 +412,11 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
     $bak = $null
     if (Test-Path $target) {
       if (-not (Test-Path $backups)) { New-Item -ItemType Directory -Path $backups | Out-Null }
-      $bak = Join-Path $backups ("{0}.{1}.bak" -f $file, $stamp)
+      $bak = Join-Path $backups ("{0}.{1}.bak" -f $leaf, $stamp)
       Copy-Item $target $bak -Force
     }
+    $dir = Split-Path $target -Parent
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
     try { Copy-Item $got $target -Force } catch { throw "Couldn't copy $file into the game folder. Close the game completely and try again." }
     try { Unblock-File $target } catch { }
     & $say ("{0}: {1}." -f $label, $(if ($bak) { "updated (the old one is in DLL-backups)" } else { "installed" })) "good"
@@ -629,6 +641,263 @@ function Set-DxvkConf([string]$game, [bool]$check, $say) {
   return $true
 }
 
+# ------------------------------------------------------------------ PC report for pfUI Octo (2.3.0)
+# (5 Dec 2026, user: "recommended PC setup for the best FPS in the performance tab ... it detects your gfx card and if
+# you are on windows or not ... tell them if it detects a wrong setting".) The game's Lua can't see the graphics card or
+# Windows, so this writes what it finds as a tiny addon, Interface\AddOns\OctoPC (global OCTO_PC), and pfUI Octo's
+# Settings > Performance > "Best FPS for your PC" reads it. Written whenever the window opens on a game folder, after
+# Install / update, at the Windows-start update check, and with -PcReport. Nothing is changed on the PC; it only reads.
+$PCPOWER = @{ "381b4222-f694-41f0-9685-ff5bb260df2e" = "balanced"; "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" = "high";
+  "e9a42b02-d5df-448d-aa00-03f14749eb61" = "ultimate"; "a1841308-3803-4c41-a3e1-7dd8ec7e4b85" = "saver" }
+function ConvertTo-LuaString($v) {
+  $s = [string]$v
+  $s = $s.Replace('\', '\\').Replace('"', '\"') -replace "[\r\n]+", " "
+  return '"' + $s.Trim() + '"'
+}
+function Get-RegValue([string]$path, [string]$name) {
+  try { $k = Get-ItemProperty -Path $path -Name $name -ErrorAction Stop; return $k.$name } catch { return $null }
+}
+function Get-MaxRefresh {
+  # the fastest rate Windows offers for the main screen at its current size (EnumDisplaySettings)
+  try {
+    if (-not ("Octo.Modes" -as [type])) {
+      Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace Octo {
+  public static class Modes {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    public struct DEVMODE {
+      [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+      public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+      public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+      public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+      [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+      public short dmLogPixels;
+      public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency, dmICMMethod, dmICMIntent,
+        dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Ansi)] static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+    // { current Hz, width, height, fastest Hz at that size }
+    public static int[] Get() {
+      DEVMODE c = new DEVMODE(); c.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+      if (!EnumDisplaySettings(null, -1, ref c)) return null;
+      int best = c.dmDisplayFrequency;
+      for (int i = 0; i < 4000; i++) {
+        DEVMODE m = new DEVMODE(); m.dmSize = c.dmSize;
+        if (!EnumDisplaySettings(null, i, ref m)) break;
+        if (m.dmPelsWidth == c.dmPelsWidth && m.dmPelsHeight == c.dmPelsHeight && m.dmDisplayFrequency > best) best = m.dmDisplayFrequency;
+      }
+      return new int[] { c.dmDisplayFrequency, c.dmPelsWidth, c.dmPelsHeight, best };
+    }
+  }
+}
+'@
+    }
+    return [Octo.Modes]::Get()
+  } catch { return $null }
+}
+function Write-PcReport([string]$game) {
+  if (-not (Test-GameDir $game)) { return $false }
+  $pcOut = New-Object System.Collections.ArrayList
+  function Put([string]$k, $v) { if ($null -ne $v -and "$v" -ne "") { [void]$pcOut.Add(("  {0} = {1}," -f $k, $(if ($v -is [bool]) { "$v".ToLower() } elseif ($v -is [int] -or $v -is [long] -or $v -is [double]) { [string]$v } else { ConvertTo-LuaString $v }))) } }
+  Put "made" ([int][double]::Parse((Get-Date -UFormat %s), [Globalization.CultureInfo]::InvariantCulture))
+  Put "by" ("Octo Installer " + $VERSION)
+  Put "os" "Windows"
+  try {
+    $os = Get-CimInstance Win32_OperatingSystem
+    Put "osname" $os.Caption
+    Put "build" ([int]$os.BuildNumber)
+    Put "ram" ([int][math]::Round($os.TotalVisibleMemorySize / 1MB))
+  } catch { }
+  try {
+    $cpu = @(Get-CimInstance Win32_Processor)[0]
+    Put "cpu" $cpu.Name
+    Put "cores" ([int]$cpu.NumberOfCores)
+    Put "threads" ([int]$cpu.NumberOfLogicalProcessors)
+  } catch { }
+  # graphics cards: name, maker, driver version and date, memory (the registry's 64-bit size; WMI stops at 4 GB)
+  $mem = @{}
+  try {
+    Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}" -ErrorAction Stop | ForEach-Object {
+      $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+      if ($p -and $p.DriverDesc -and $p."HardwareInformation.qwMemorySize") { $mem[$p.DriverDesc] = [long]$p."HardwareInformation.qwMemorySize" }
+    }
+  } catch { }
+  [void]$pcOut.Add("  gpu = {")
+  $n = 0
+  try {
+    foreach ($v in @(Get-CimInstance Win32_VideoController)) {
+      if (-not $v.Name -or $v.Name -match "Basic Display|Remote Desktop|Virtual|Parsec|Meta Virtual|IddSample") { continue }
+      $maker = "other"
+      if ($v.Name -match "NVIDIA|GeForce|Quadro|RTX|GTX") { $maker = "nvidia" }
+      elseif ($v.Name -match "AMD|Radeon|ATI ") { $maker = "amd" }
+      elseif ($v.Name -match "Intel") { $maker = "intel" }
+      $vram = $mem[$v.Name]
+      if (-not $vram -and $v.AdapterRAM) { $vram = [long][uint32]$v.AdapterRAM }
+      $date = ""
+      if ($v.DriverDate) { try { $date = ([datetime]$v.DriverDate).ToString("yyyy-MM-dd") } catch { } }
+      $line = "    {{ name = {0}, maker = {1}, driver = {2}, date = {3}, vram = {4}, active = {5} }}," -f (ConvertTo-LuaString $v.Name),
+        (ConvertTo-LuaString $maker), (ConvertTo-LuaString $v.DriverVersion), (ConvertTo-LuaString $date),
+        $(if ($vram) { [int]($vram / 1MB) } else { 0 }), $(if ($v.CurrentHorizontalResolution) { "true" } else { "false" })
+      [void]$pcOut.Add($line)
+      $n++
+    }
+  } catch { }
+  [void]$pcOut.Add("  },")
+  # which card Windows gives the game (Settings > System > Display > Graphics): 2 = high performance, 1 = power saving
+  $pref = $null
+  foreach ($exe in @("WoW.exe", "VanillaFixes.exe")) {
+    $v = Get-RegValue "HKCU:\Software\Microsoft\DirectX\UserGpuPreferences" (Join-Path $game $exe)
+    if ($v -and $v -match "GpuPreference=(\d)") { $pref = [int]$Matches[1]; break }
+  }
+  Put "gpupref" $pref
+  $m = Get-MaxRefresh
+  if ($m) { Put "hz" $m[0]; Put "deskw" $m[1]; Put "deskh" $m[2]; Put "maxhz" $m[3] }
+  # laptop: a battery; on battery right now
+  try {
+    $bat = @(Get-CimInstance Win32_Battery)
+    if ($bat.Count -gt 0) { Put "laptop" $true; Put "onbattery" ([bool](@($bat | Where-Object { $_.BatteryStatus -eq 1 }).Count -gt 0)) }
+  } catch { }
+  # power plan (and Windows 11's power mode on top of it)
+  try {
+    $out = (powercfg /getactivescheme) -join " "
+    if ($out -match "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*\((.*)\)") {
+      $kind = $PCPOWER[$Matches[1].ToLower()]
+      if (-not $kind -and $Matches[2] -match "saver|sparen|econom") { $kind = "saver" }
+      Put "power" $(if ($kind) { $kind } else { "custom" })
+      Put "powername" $Matches[2]
+    }
+  } catch { }
+  $ov = Get-RegValue "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes" "ActiveOverlayAcPowerScheme"
+  if ($ov) {
+    $ov = "$ov".ToLower()
+    Put "powermode" $(if ($ov -eq "961cc777-2547-4f9d-8174-7d86181b8a7a") { "efficiency" } elseif ($ov -eq "ded574b5-45a0-4f42-8737-46345c09c238") { "performance" } else { "balanced" })
+  }
+  # Windows' gaming switches (missing = Windows' default)
+  $v = Get-RegValue "HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" "HwSchMode"
+  if ($null -ne $v) { Put "hags" ([bool]($v -eq 2)) }
+  $v = Get-RegValue "HKCU:\Software\Microsoft\GameBar" "AutoGameModeEnabled"
+  Put "gamemode" $(if ($null -eq $v) { $true } else { [bool]($v -ne 0) })
+  $v = Get-RegValue "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" "HistoricalCaptureEnabled"
+  Put "dvrbg" ([bool]($v -eq 1))
+  $v = Get-RegValue "HKCU:\System\GameConfigStore" "GameDVR_Enabled"
+  if ($null -ne $v) { Put "dvr" ([bool]($v -ne 0)) }
+  # compatibility settings on the game (right-click WoW.exe > Properties > Compatibility)
+  $v = Get-RegValue "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers" (Join-Path $game "WoW.exe")
+  if ($v) { Put "compat" $v }
+  # DXVK (d3d9.dll in the game folder), Vulkan, dxvk.conf's frame cap / texture fix
+  $d3d = Join-Path $game "d3d9.dll"
+  if (Test-Path $d3d) {
+    $isDxvk = $false
+    try { $isDxvk = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($d3d)) -match "dxvk" } catch { }
+    Put "dxvk" $isDxvk
+  } else { Put "dxvk" $false }
+  Put "vulkan" ([bool](Test-Path (Join-Path $env:SystemRoot "System32\vulkan-1.dll")) -or (Test-Path (Join-Path $env:SystemRoot "SysWOW64\vulkan-1.dll")))
+  $conf = Join-Path $game "dxvk.conf"
+  if (Test-Path $conf) {
+    foreach ($l in [IO.File]::ReadAllLines($conf)) {
+      if ($l -match '^\s*d3d9\.maxFrameRate\s*=\s*(\d+)') { Put "dxvkcap" ([int]$Matches[1]) }
+      if ($l -match '^\s*d3d9\.textureMemory\s*=\s*0\s*$') { Put "dxvktex" $true }
+      if ($l -match '^\s*dxgi\.syncInterval|^\s*d3d9\.presentInterval\s*=\s*(\S+)') { Put "dxvkvsync" $l.Trim() }
+    }
+  }
+  # the drive the game is on: SSD or hard disk
+  try {
+    $letter = $game.Substring(0, 1)
+    $disk = Get-Partition -DriveLetter $letter -ErrorAction Stop | Get-Disk -ErrorAction Stop
+    $pd = Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq [string]$disk.Number } | Select-Object -First 1
+    if ($pd -and $pd.MediaType -match "SSD|HDD") { Put "disk" ("" + $pd.MediaType) }
+  } catch { }
+  Put "vf" ([bool](Test-Path (Join-Path $game "VanillaFixes.exe")))
+  $dir = Join-Path $game "Interface\AddOns\OctoPC"
+  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+  [IO.File]::WriteAllLines((Join-Path $dir "OctoPC.toc"), [string[]]@(
+    "## Interface: 11200", "## Title: |cff33ccffOcto|r PC check",
+    "## Notes: Your graphics card and Windows settings, written by the Octo Installer for pfUI Octo's Settings > Performance. Only data, no code that runs.",
+    "## Author: Octo Installer", "OctoPC.lua"))
+  $head = @("-- Written by the Octo Installer on " + (Get-Date -Format "yyyy-MM-dd HH:mm") + ". Read by pfUI Octo (Settings > Performance > Best FPS for your PC).",
+    "-- Made again each time the Octo Installer opens. Delete this folder if you don't want it.", "OCTO_PC = {")
+  [IO.File]::WriteAllLines((Join-Path $dir "OctoPC.lua"), [string[]]($head + $pcOut.ToArray() + @("}")))
+  return $true
+}
+
+# ------------------------------------------------------------------ Windows set up for the game (2.3.0)
+# (5 Dec 2026, user: "add a setup to your system button ... that changes all settings" - yes to the Installer doing
+# the Windows part.) Only per-user settings, no admin: Game Mode on, Game Bar background recording off, the game on the
+# fast graphics card (Settings > Display > Graphics, per exe), Windows 11's power mode on Best performance (plugged in
+# only). The old values go to <game>\OctoInstaller-windows.json first; "Put Windows back" restores exactly them.
+# Graphics-card apps (NVIDIA / AMD) are not touched: no safe way in.
+$WINSAVE = "OctoInstaller-windows.json"
+function Get-WinChanges([string]$game) {
+  $c = New-Object System.Collections.ArrayList
+  $gm = Get-RegValue "HKCU:\Software\Microsoft\GameBar" "AutoGameModeEnabled"
+  if ($null -ne $gm -and $gm -ne 1) { [void]$c.Add(@{ What = "Game Mode on"; Path = "HKCU:\Software\Microsoft\GameBar"; Name = "AutoGameModeEnabled"; Value = 1; Kind = "DWord" }) }
+  if ((Get-RegValue "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" "HistoricalCaptureEnabled") -eq 1) {
+    [void]$c.Add(@{ What = "Game Bar background recording off"; Path = "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR"; Name = "HistoricalCaptureEnabled"; Value = 0; Kind = "DWord" })
+  }
+  foreach ($exe in @("WoW.exe", "VanillaFixes.exe")) {
+    $p = Join-Path $game $exe
+    if (-not (Test-Path $p)) { continue }
+    $v = Get-RegValue "HKCU:\Software\Microsoft\DirectX\UserGpuPreferences" $p
+    if ("$v" -notmatch "GpuPreference=2;") {
+      [void]$c.Add(@{ What = "$exe on the high-performance graphics card"; Path = "HKCU:\Software\Microsoft\DirectX\UserGpuPreferences"; Name = $p; Value = "GpuPreference=2;"; Kind = "String" })
+    }
+  }
+  # power mode (Windows 10 1709+ / 11): only while plugged in, so a laptop's battery setting is not touched
+  $onBattery = $false
+  try { $onBattery = @(Get-CimInstance Win32_Battery | Where-Object { $_.BatteryStatus -eq 1 }).Count -gt 0 } catch { }
+  $ov = "" + (Get-RegValue "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes" "ActiveOverlayAcPowerScheme")
+  if (-not $onBattery -and $ov.ToLower() -ne "ded574b5-45a0-4f42-8737-46345c09c238") {
+    [void]$c.Add(@{ What = "Power mode: Best performance (plugged in)"; Power = $true; Value = "ded574b5-45a0-4f42-8737-46345c09c238"; Old = $(if ($ov) { $ov } else { "00000000-0000-0000-0000-000000000000" }) })
+  }
+  return , $c
+}
+function Set-WinChanges([string]$game, $changes, $say) {
+  $saveFile = Join-Path $game $WINSAVE
+  $saved = @()
+  if (Test-Path $saveFile) { try { $saved = @(Get-Content $saveFile -Raw | ConvertFrom-Json) } catch { $saved = @() } }
+  $new = New-Object System.Collections.ArrayList
+  foreach ($s in $saved) { [void]$new.Add($s) }
+  $n = 0
+  foreach ($ch in $changes) {
+    try {
+      if ($ch.Power) {
+        if (-not @($new | Where-Object { $_.Power })) { [void]$new.Add([pscustomobject]@{ Power = $true; Old = $ch.Old }) }
+        $null = & powercfg /overlaysetactive $ch.Value 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "powercfg refused it" }
+      } else {
+        if (-not @($new | Where-Object { $_.Path -eq $ch.Path -and $_.Name -eq $ch.Name })) {
+          $old = Get-RegValue $ch.Path $ch.Name
+          [void]$new.Add([pscustomobject]@{ Path = $ch.Path; Name = $ch.Name; Old = $old; Kind = $ch.Kind; Had = ($null -ne $old) })
+        }
+        if (-not (Test-Path $ch.Path)) { New-Item -Path $ch.Path -Force | Out-Null }
+        New-ItemProperty -Path $ch.Path -Name $ch.Name -Value $ch.Value -PropertyType $ch.Kind -Force | Out-Null
+      }
+      & $say ("Windows: " + $ch.What + ".") "good"
+      $n++
+    } catch { & $say ("Windows: could not set " + $ch.What + " (" + $_.Exception.Message + ").") "warn" }
+  }
+  ConvertTo-Json @($new.ToArray()) | Set-Content -Path $saveFile -Encoding UTF8
+  return $n
+}
+function Undo-WinChanges([string]$game, $say) {
+  $saveFile = Join-Path $game $WINSAVE
+  if (-not (Test-Path $saveFile)) { & $say "Nothing to put back: the Installer has not changed Windows." "info"; return 0 }
+  $n = 0
+  foreach ($s in @(Get-Content $saveFile -Raw | ConvertFrom-Json)) {
+    try {
+      if ($s.Power) { $null = & powercfg /overlaysetactive $s.Old 2>&1 }
+      elseif ($s.Had) { New-ItemProperty -Path $s.Path -Name $s.Name -Value $s.Old -PropertyType $s.Kind -Force | Out-Null }
+      else { Remove-ItemProperty -Path $s.Path -Name $s.Name -ErrorAction SilentlyContinue }
+      $n++
+    } catch { & $say ("Could not put back " + $s.Name + ": " + $_.Exception.Message) "warn" }
+  }
+  Remove-Item $saveFile -Force
+  & $say "Windows put back as it was before the Installer changed it." "good"
+  return $n
+}
+
 # the whole run for the ticked DLLs; returns the summary line
 function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
   if (-not (Test-GameDir $game)) { throw "Pick your game folder first - the one with WoW.exe in it." }
@@ -670,8 +939,20 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
       $r = @(Install-One $d $game $lines $temp $stamp $check $say)
       if ($r.Count -gt 0 -and $r[$r.Count - 1] -eq "changed") { $changed++ }
     }
+    # (DucielPerf) the DLLs a picked one replaces leave dlls.txt (the files stay, so putting a line back undoes it)
+    foreach ($d in @($picked | Where-Object { $_.Replaces })) {
+      $gone = @($d.Replaces | ForEach-Object { $_.ToLower() })
+      $hit = @($lines | Where-Object { $gone -contains $_.Trim().ToLower() } | ForEach-Object { $_.Trim() })
+      if ($hit.Count -eq 0) { continue }
+      if ($check) { & $say ("{0} replaces {1}: would be taken out of dlls.txt." -f $d.Name, ($hit -join ", ")) "info"; continue }
+      $keep = New-Object System.Collections.ArrayList
+      foreach ($l in $lines) { if ($gone -notcontains $l.Trim().ToLower()) { [void]$keep.Add($l) } }
+      $lines = $keep
+      $script:listChanged = $true
+      & $say ("{0} replaces {1}: taken out of dlls.txt (the files stay in the folder)." -f $d.Name, ($hit -join ", ")) "good"
+    }
     # the full weirdutils.dll never loads beside the noperf build
-    if (@($picked | Where-Object { $_.Name -eq "WeirdUtils" }).Count -gt 0) {
+    if (@($picked | Where-Object { $_.Name -eq "WeirdUtils" }).Count -gt 0 -and @($picked | Where-Object { $_.Name -eq "DucielPerf" }).Count -eq 0) {
       $old = @("weirdutils.dll", "weirdutils_octo.dll")
       if (@($lines | Where-Object { $old -contains $_.Trim().ToLower() }).Count -gt 0) {
         if ($check) { & $say "An old WeirdUtils DLL: would be taken out of dlls.txt (weirdutils_noperf.dll replaces it)." "info" }
@@ -702,6 +983,8 @@ function Invoke-Install([string]$game, $picked, [bool]$check, $say) {
   if (-not (Test-Path (Join-Path $game "Interface\AddOns\pfUI\pfUI.toc"))) {
     & $say "pfUI Octo is not installed yet: in OctoLauncher open Addons > Add custom git addon and paste https://github.com/bdot89/pfUI" "info"
   }
+  # (2.3.0) the PC report pfUI Octo reads
+  if (-not $check) { try { [void](Write-PcReport $game) } catch { } }
   $made = $false
   try { $made = @(New-PlayShortcut $game $check $say)[-1] -eq $true } catch { & $say ("Could not make the desktop shortcut: {0}" -f $_.Exception.Message) "dim" }
   # (1.5.0) a refused download is not the antivirus: say what it is
@@ -1000,6 +1283,12 @@ function Set-StartupCheck([bool]$on, [string]$game) {
   $s.Save()
 }
 
+# (2.3.0) -PcReport: write Interface\AddOns\OctoPC for pfUI Octo and stop (no window)
+if ($PcReport) {
+  $g = $(if (Test-GameDir $GameDir) { $GameDir } else { Find-GameDir })
+  if (Write-PcReport $g) { Write-Host ("PC report written to " + (Join-Path $g "Interface\AddOns\OctoPC")); exit 0 }
+  Write-Host "No game folder found (pass -GameDir)."; exit 1
+}
 if ($NoWindow) { return }
 
 # ------------------------------------------------------------------ the window
@@ -1020,6 +1309,7 @@ $script:psexe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\power
 if ($Notify) {
   Start-Sleep -Seconds 45   # (the internet is often not up yet right after Windows starts)
   if (-not (Test-GameDir $GameDir)) { exit 0 }
+  try { [void](Write-PcReport $GameDir) } catch { }
   $list = Read-AddonList $GameDir
   if ($list.Count -eq 0) { exit 0 }
   $n = @(Update-AddonStatus $GameDir $list 0 $null)[-1]
@@ -1283,8 +1573,9 @@ $log.BorderStyle = "None"
 $log.ReadOnly = $true
 $log.Font = New-Object Drawing.Font("Consolas", 9)
 $form.Controls.Add($log)
-$footer = Label "Old DLLs and addons are kept in DLL-backups in the game folder. Antivirus often blocks SuperWoW: see Antivirus help." 22 0 ($W - 170) 34 $dim
+$footer = Label "Old DLLs and addons are kept in DLL-backups in the game folder. Antivirus often blocks SuperWoW: see Antivirus help." 22 0 ($W - 330) 34 $dim
 $avBtn = Button "Antivirus help" (22 + $W - 150) 0 150 $gold
+$winBtn = Button "Set up Windows" (22 + $W - 310) 0 150 $accent
 
 # the window's height from the DLL lists' rows (the Addons page gets the same room); on a small screen the extras
 # list and the log give up room first, then the window scrolls
@@ -1313,7 +1604,7 @@ function Set-Layout([int]$moreRows, [int]$logH) {
   $y = $pageTop + $pageH + 8
   $progHead.Top = $y; $shortcut.Top = $y + 2; $shortcut.Left = 22 + $W - $shortcut.PreferredWidth; $y += 24
   $log.Top = $y; $log.Height = $logH; $y += $logH + 10
-  $footer.Top = $y + 4; $avBtn.Top = $y; $y += 44
+  $footer.Top = $y + 4; $avBtn.Top = $y; $winBtn.Top = $y; $y += 44
   return $y
 }
 $need = Set-Layout $viewMore.Items.Count 92
@@ -1355,6 +1646,30 @@ Open Windows Security now?
 $avBtn.Add_Click({
   $r = [Windows.Forms.MessageBox]::Show($form, $AVHELP, "Antivirus help - allowing SuperWoW", "YesNo", "Information")
   if ($r -eq "Yes") { try { Start-Process "windowsdefender://threat" } catch { Start-Process "ms-settings:windowsdefender" } }
+})
+
+# (2.3.0) Set up Windows for the game: shows what would change, asks, then does it (Put back offered when all set)
+$winBtn.Add_Click({
+  $g = $dirBox.Text.Trim()
+  if (-not (Test-GameDir $g)) { Say "Pick your game folder first - the one with WoW.exe in it." "warn"; return }
+  $ch = Get-WinChanges $g
+  $canUndo = Test-Path (Join-Path $g $WINSAVE)
+  if ($ch.Count -eq 0) {
+    $msg = "Windows is already set up for the most FPS (Game Mode, no background recording, the fast graphics card, best performance power)."
+    if ($canUndo) {
+      if ([Windows.Forms.MessageBox]::Show($form, "$msg`n`nPut Windows back the way it was before the Installer changed it?", "Set up Windows", "YesNo", "Information") -eq "Yes") { [void](Undo-WinChanges $g ${function:Say}) }
+    } else { [void][Windows.Forms.MessageBox]::Show($form, $msg, "Set up Windows", "OK", "Information") }
+    return
+  }
+  $lines = ($ch | ForEach-Object { "  - " + $_.What }) -join "`n"
+  $q = "These Windows settings would change for the most FPS:`n`n$lines`n`nOnly your own user's settings, no admin. The old values are saved - press this button again later to put them back. Your graphics card's app (NVIDIA / AMD) is not touched: pfUI Octo's Performance page lists those steps.`n`nChange them now?"
+  if ([Windows.Forms.MessageBox]::Show($form, $q, "Set up Windows", "YesNo", "Question") -ne "Yes") { return }
+  Set-Busy $true
+  try {
+    $n = Set-WinChanges $g $ch ${function:Say}
+    try { [void](Write-PcReport $g) } catch { }
+    Say ("Windows: $n setting(s) changed. Restart the game if it is running (the graphics card choice counts from its next start).") "good"
+  } finally { Set-Busy $false }
 })
 
 function Say([string]$text, [string]$kind) {
@@ -1402,6 +1717,8 @@ function Refresh-State {
       $dirState.Text = "WoW.exe found, no dlls.txt yet (a fresh install) - the DLLs tab's Install / update makes it, and sets up VanillaFixes if needed."
       $dirState.ForeColor = $green
     }
+    # (2.3.0) the PC report for pfUI Octo, once per folder each time the window is open
+    if ($script:pcFor -ne $g) { $script:pcFor = $g; try { [void](Write-PcReport $g) } catch { } }
     try { if (-not $script:iconSet) { $form.Icon = [Drawing.Icon]::ExtractAssociatedIcon((Join-Path $g "WoW.exe")); $script:iconSet = $true } } catch { }
   } elseif ($g) {
     $dirState.Text = "No WoW.exe in this folder. Press Browse and pick the folder WoW.exe is in."
@@ -1435,7 +1752,7 @@ $oursBtn.Add_Click({
 })
 $none.Add_Click({ foreach ($v in $views) { foreach ($it in $v.Items) { $it.Checked = $false } } })
 
-$busyList = @($install, $checkBtn, $browse, $oursBtn, $none, $avBtn, $addBtn, $addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll, $tabAdd, $tabDll)
+$busyList = @($install, $checkBtn, $browse, $oursBtn, $none, $avBtn, $winBtn, $addBtn, $addCheck, $addOpen, $addRemove, $addUpd, $addUpdAll, $tabAdd, $tabDll)
 function Set-Busy([bool]$on) {
   foreach ($b in $busyList) { $b.Enabled = -not $on }
   $form.Cursor = $(if ($on) { [Windows.Forms.Cursors]::WaitCursor } else { [Windows.Forms.Cursors]::Default })
