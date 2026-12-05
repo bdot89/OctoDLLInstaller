@@ -6,7 +6,7 @@
 
 ![The Addons tab](images/addons.png)
 
-- **Our addons are listed already:** pfUI Octo, WhoDidIt, OctoBG and DmorphOcto. Tick the ones you want and press **Install / update ticked**.
+- **Our addons are listed already:** pfUI Octo, WhoDidIt, OctoBG, DmorphOcto and BigWigs (Hapto's, from octowow.st). Tick the ones you want and press **Install / update ticked**.
 - **Any other addon:** paste its GitHub page link (Codeberg and octowow.st/git links work too) and press **Install addon** (or Enter).
 - It finds every addon in the download by its `.toc` file and names the folder right (no more `Addon-main` folders). The old folder goes to `DLL-backups\AddOns` (the newest 3 are kept).
 - Each time you open it, it looks for updates: ready ones show in gold and the tab says how many. **Update all** does them all.

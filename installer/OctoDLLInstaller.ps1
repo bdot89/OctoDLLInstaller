@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-DLL-Installer" }
-$VERSION = "2.1.0"
+$VERSION = "2.2.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -730,7 +730,9 @@ $OURADDONS = @(
   @{ Name = "pfUI Octo"; Folder = "pfUI"; Url = "https://github.com/bdot89/pfUI"; About = "the whole UI, 25 addons in one" },
   @{ Name = "WhoDidIt"; Folder = "WhoDidIt"; Url = "https://github.com/bdot89/WhoDidIt"; About = "death recaps, meters, rankings" },
   @{ Name = "OctoBG"; Folder = "OctoBG"; Url = "https://github.com/bdot89/octowow-bg"; About = "battleground score panel and more" },
-  @{ Name = "DmorphOcto"; Folder = "DmorphOcto"; Url = "https://github.com/bdot89/DmorphOcto"; About = "become anything: morphs, mounts, glows" }
+  @{ Name = "DmorphOcto"; Folder = "DmorphOcto"; Url = "https://github.com/bdot89/DmorphOcto"; About = "become anything: morphs, mounts, glows" },
+  # (2.2.0, user: "make this a standard addon in the list") Hapto's BigWigs for OctoWoW, not one of ours
+  @{ Name = "BigWigs"; Folder = "BigWigs"; Url = "https://octowow.st/git/Hapto/Bigwigs"; About = "boss timers and warnings (Hapto)"; Tag = "standard" }
 )
 
 # a pasted link (or owner/repo) -> where it lives
@@ -1200,7 +1202,7 @@ $install = Button "Install / update" (22 + $W - 170) 0 170 $green
 
 # ================================================================== Addons page
 $script:into = $pageAdd
-Label ("Ours are in the list already: tick them and press Install / update ticked. Any other addon: paste its GitHub link (Codeberg and octowow.st/git work too).`n" +
+Label ("Ours and BigWigs are listed: tick them and press Install / update ticked. Any other addon: paste its link (GitHub, Codeberg, octowow.st/git).`n" +
        "Each goes into Interface\AddOns the right way (the old copy kept in DLL-backups) and is checked for updates every time you open this.") 22 0 $W 44 $fg | Out-Null
 $urlBox = New-Object Windows.Forms.TextBox
 $urlBox.Location = New-Object Drawing.Point(22, 52)
@@ -1492,7 +1494,7 @@ function Show-Addons {
     $m = @($script:addons | Where-Object { $_.Host -eq $src.Host -and $_.Owner -ieq $src.Owner -and $_.Repo -ieq $src.Repo })
     if ($m.Count -gt 0) { [void]$rows.Add($m[0]) }
     elseif ($hidden -contains (Get-AddonKey $src)) { $script:hiddenCount++ }
-    else { [void]$rows.Add(@{ Builtin = $true; Name = $o.Name; Folder = $o.Folder; Url = $o.Url; Page = $src.Page; About = $o.About; Host = $src.Host; Owner = $src.Owner; Repo = $src.Repo }) }
+    else { [void]$rows.Add(@{ Builtin = $true; Name = $o.Name; Folder = $o.Folder; Url = $o.Url; Page = $src.Page; About = $o.About; Std = $o.Tag; Host = $src.Host; Owner = $src.Owner; Repo = $src.Repo }) }
   }
   foreach ($r in $script:addons) { if (-not $rows.Contains($r)) { [void]$rows.Add($r) } }
   foreach ($r in $rows) {
@@ -1508,7 +1510,7 @@ function Show-Addons {
       if (Test-Path (Join-Path $dst ".git")) { $st.Text = "In OctoLauncher - tick it to take it over here"; $st.ForeColor = $dim }
       elseif (Test-Path $dst) { $st.Text = "Installed - tick it to update it from here"; $st.ForeColor = $fg }
       else { $st.Text = "Not installed - tick it to install"; $st.ForeColor = $accent }
-      $s = $it.SubItems.Add("ours: " + $r.About); $s.ForeColor = $green
+      $s = $it.SubItems.Add($(if ($r.Std) { $r.Std + ": " } else { "ours: " }) + $r.About); $s.ForeColor = $green
       $it.ToolTipText = $r.Page + "`nTick it, then press Install / update ticked. Double-click: open its page."
       $it.Tag = $r
       $it.Checked = [bool]$was[(Get-AddonKey $r)]
