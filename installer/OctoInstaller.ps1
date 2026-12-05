@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.4.2"
+$VERSION = "2.5.0"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -374,7 +374,7 @@ function Install-One($d, [string]$game, [System.Collections.ArrayList]$lines, [s
   # link. Their SHA-256 is shown when it changes and kept in OctoInstaller-dlls.json.
   $script:gotSha = Get-Sha $got
   if ($d.Own) {
-    if ($d.Sha256 -ne $script:gotSha) { & $say ("{0}: your link, SHA-256 {1}{2}." -f $label, $script:gotSha, $(if ($d.Sha256) { " (a new file since last time)" } else { "" })) "dim" }
+    if ($d.Sha256 -ne $script:gotSha) { & $say ("{0}: SHA-256 {1}{2} - your own link, not checked by us." -f $label, $script:gotSha, $(if ($d.Sha256) { " (a new file since last time)" } else { "" })) "dim" }
   } elseif (-not (Test-Pin $got $d.Sha256)) {
     $script:refused++; & $say ("{0}: REFUSED - the download is not the tested file (SHA-256 {1}, expected {2}). Left as it is." -f $label, (Get-Sha $got), $d.Sha256) "bad"
     return "skipped"
@@ -1398,6 +1398,9 @@ function Resolve-OwnDll($d) {
 function Find-ZipDll([string]$dir, [string]$file, [string]$hint) {
   $all = @(Get-ChildItem -Path $dir -Recurse -File -Filter "*.dll")
   if ($all.Count -eq 0) { return $null }
+  # (never d3d9.dll and the like when there is another)
+  $fit = @($all | Where-Object { $OWNNOT -notcontains $_.Name.ToLower() })
+  if ($fit.Count) { $all = $fit }
   if ($file) { $m = @($all | Where-Object { $_.Name -ieq $file }); if ($m.Count) { return $m[0] } }
   $key = ($hint -replace '[^A-Za-z0-9]', '').ToLower()
   if ($key) {

@@ -67,7 +67,10 @@ HOW TO USE
 Right-click a DLL in the window to open its page.
 
 FOR OUR ADDONS (ticked to start with)
-  ClassicAPI    newer game functions for add-ons (auras, casts, items, loot, combat log)
+  DucielPerf    PRIORITY. Goes hand in hand with BigWigs (draws its danger areas
+                on the ground) and the speed DLL for OctoWoW. Takes over
+                WeirdUtils, world markers, transmog fix, Interact, PerfBoost.
+  ClassicAPI   newer game functions for add-ons (auras, casts, items, loot, combat log)
   SuperWoW      unit GUIDs, cast events, focus, mouseover casting
   nampower      faster spell casting and spell events for add-ons
   UnitXP_SP3    distances, line of sight, camera and targeting options
@@ -90,6 +93,16 @@ OPTIONAL EXTRAS (from the Vanilla Addon Index's DLL list, unticked)
                 own Discord Application ID in WowPresence\discord_application_id.
   An addon that comes with a DLL goes into Interface\AddOns; the old one is kept
   in DLL-backups\AddOns.
+
+YOUR OWN DLLS (2.5.0)
+  Paste a link in the "Your own DLL" box under the extras and press Add DLL:
+  the DLL's page on GitHub / Codeberg / octowow.st/git (its newest release each
+  time; a .../releases/tag/<tag> link stays on that release), the .dll file
+  itself, or a .zip with it. It is tried once, then listed first in the extras
+  (blue, ticked) and installed like the others. Kept per game folder in
+  OctoInstaller-dlls.json. Right-click it to remove it from your list.
+  Not pinned or checked by us - only add DLLs you trust. https:// links only.
+  Windows only for now.
 
 LEFT OUT OF THE INDEX'S LIST, AND WHY
   VanillaHelpers, VanillaMultiMonitorFix, DXVK

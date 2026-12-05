@@ -103,6 +103,7 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 
 | DLL | What it does | Used by |
 | --- | --- | --- |
+| **[DucielPerf](https://octowow.st/git/Hapto/DucielPerf)** (PRIORITY, first) | Goes hand in hand with BigWigs: it draws BigWigs' danger areas on the ground. And the speed DLL for OctoWoW: fast loading screens, no freezes, crash fixes. Takes over WeirdUtils, world markers, the transmog fix, Interact and PerfBoost (those leave `dlls.txt`) | BigWigs, pfUI Octo |
 | [ClassicAPI](https://github.com/brues-code/ClassicAPI) | Newer game functions for add-ons: auras, casts, items, loot, the combat log | pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoArenaFrames, KillShot, UpsiAuras |
 | [SuperWoW](https://github.com/balakethelock/SuperWoW) | Unit GUIDs, cast events, focus and mouseover casting | nearly all of them |
 | [nampower](https://github.com/brues-code/nampower) | Faster spell casting (less delay between casts) and spell events for add-ons | pfUI Octo, OctoBG, DmorphOcto, WhoDidIt, OctoRank, OctoArenaFrames, UpsiAuras, HoryRogue |
@@ -111,7 +112,7 @@ With DXVK (a `d3d9.dll` in the game folder), the game sometimes shows everything
 
 ## Optional extras (unticked)
 
-From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'s DLL list. When a DLL comes with an addon, the addon goes into `Interface\AddOns` too. First in the list: **DmorphHelper** (weapon glows, your own skin / face / hair for DmorphOcto), put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder. First in the list: **DmorphHelper** (weapon glows, your own skin / face / hair for DmorphOcto), put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder.
+From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'s DLL list. When a DLL comes with an addon, the addon goes into `Interface\AddOns` too. First in the list: **DmorphHelper** (weapon glows, your own skin / face / hair for DmorphOcto), put in by DmorphOcto's own installer, only when DmorphOcto is in your AddOns folder. Above it, in blue: **your own DLLs** (see below).
 
 | DLL | What it does |
 | --- | --- |
@@ -133,6 +134,18 @@ From the [Vanilla Addon Index](https://vanilla-addon-index.github.io/?type=dll)'
 - **GlueXML, RaidVisuals**: MPQ patches, not DLLs. GlueXML's `patch-Z.mpq` would also take the place of DMorph's ported pack.
 - **HearthDB**: only its source code, no DLL to download.
 - **PandaConquest**: an addon, no DLL in it.
+
+## Your own DLLs (2.5.0)
+
+Want a DLL that isn't in the lists? Paste its link in the **Your own DLL** box under the extras and press **Add DLL** (or Enter). Any of these work:
+
+- its **page** on GitHub, Codeberg or octowow.st/git (like `https://github.com/someone/SomeDll`): you get its **newest release** every time you press Install / update. A `.../releases/tag/v1.2` link keeps you on that one release.
+- a link to the **`.dll` file** itself.
+- a link to a **`.zip`** with the DLL in it (with several DLLs in it, the one named like the zip is used; the log says which).
+
+The tool downloads it once to check it's a real DLL, then lists it **first in the extras, in blue, ticked**. Install / update puts it in like the others: the old copy in `DLL-backups`, its line in `dlls.txt`. Your list is kept per game folder in `OctoInstaller-dlls.json`. **Right-click** it to open its page or **remove it from your list** (you choose whether its line leaves `dlls.txt` too; the file stays in the game folder).
+
+Your own DLLs are **not pinned or checked by us**: you picked the link, so only add DLLs you trust. The log shows each download's SHA-256 whenever it changes. Only `https://` links. DLLs that Windows loads by name (`d3d9.dll`, `dxgi.dll`, `VfPatcher.dll` ...) never go in `dlls.txt`, so they're refused. Windows only for now: `install-linux.sh` has no own links yet.
 
 ## Pinned versions
 
