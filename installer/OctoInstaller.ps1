@@ -25,7 +25,7 @@ param([string]$GameDir = "", [switch]$NoWindow, [string]$Snapshot = "", [switch]
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $headers = @{ "User-Agent" = "Octo-Installer" }
-$VERSION = "2.3.0"
+$VERSION = "2.3.1"
 $OCTOGIT = "https://octowow.st/git/api/v1/repos/"
 
 # (1.5.0, 25 Nov 2026, code review: "pulls /releases/latest of every DLL, checked only for MZ" - one hacked or broken
@@ -816,7 +816,8 @@ function Write-PcReport([string]$game) {
     "## Interface: 11200", "## Title: |cff33ccffOcto|r PC check",
     "## Notes: Your graphics card and Windows settings, written by the Octo Installer for pfUI Octo's Settings > Performance. Only data, no code that runs.",
     "## Author: Octo Installer", "OctoPC.lua"))
-  $head = @("-- Written by the Octo Installer on " + (Get-Date -Format "yyyy-MM-dd HH:mm") + ". Read by pfUI Octo (Settings > Performance > Best FPS for your PC).",
+  # (2.3.1) the first line in brackets: "," binds before "+", which glued all three into one comment line
+  $head = @(("-- Written by the Octo Installer on " + (Get-Date -Format "yyyy-MM-dd HH:mm") + ". Read by pfUI Octo (Settings > Performance > Best FPS for your PC)."),
     "-- Made again each time the Octo Installer opens. Delete this folder if you don't want it.", "OCTO_PC = {")
   [IO.File]::WriteAllLines((Join-Path $dir "OctoPC.lua"), [string[]]($head + $pcOut.ToArray() + @("}")))
   return $true
